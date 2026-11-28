@@ -290,4 +290,33 @@ router.post('/create-user', adminAuth, async (req, res) => {
   }
 });
 
+/* POST /api/admin/coffee-import — café lists exported from the coffee guide in a browser
+   body: { exportedAt, cities: { "<slug>": { name, country, cafes: [{ name, slug, winner }] } } }
+   Stored raw; each city is matched to Google the first time someone asks for it (keeps Google costs low). */
+router.post('/coffee-import', adminAuth, async (req, res) => {
+  try {
+    const CoffeeGuide = require('../models/CoffeeGuide');
+    const cities = req.body && req.body.cities;
+    if (!cities || typeof cities !== 'object') return res.status(400).json({ error: 'No cities in the file' });
+    let nCities = 0, nCafes = 0;
+    for (const [slugRaw, c] of Object.entries(cities)) {
+      const slug = String(slugRaw).toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 60);
+      const cafes = (Array.isArray(c && c.cafes) ? c.cafes : []).filter(x => x && x.name).slice(0, 300).map((x, i) => ({
+        name: String(x.name).slice(0, 80), slug: String(x.slug || '').slice(0, 100),
+        url: x.slug ? `https://europeancoffeetrip.com/cafe/${String(x.slug).slice(0, 100)}/` : `https://europeancoffeetrip.com/${slug}/`,
+        winner: String(x.winner || '').slice(0, 4), rank: i + 1
+      }));
+      if (!slug || !cafes.length) continue;
+      await CoffeeGuide.updateOne({ city: slug }, { city: slug, found: true, cafes, ver: 2, source: 'import', resolved: false,
+        country: String((c && c.country) || '').slice(0, 60), fetchedAt: new Date() }, { upsert: true });
+      nCities++; nCafes += cafes.length;
+    }
+    console.log(`[admin/coffee-import] ${nCities} cities, ${nCafes} cafés`);
+    res.json({ ok: true, cities: nCities, cafes: nCafes });
+  } catch (e) {
+    console.error('[admin/coffee-import]', e.message);
+    res.status(500).json({ error: e.message });
+  }
+});
+
 module.exports = router;

@@ -187,6 +187,7 @@ app.use('/api/messages', require('./routes/messages'));
 app.use('/api/ai',       require('./routes/ai'));
 app.use('/api/admin',    require('./routes/admin'));
 app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
+app.get('/admin/coffee-import', (req, res) => res.sendFile(path.join(__dirname, 'public', 'coffee-import.html')));
 
 // Reset password page
 app.get('/reset-password', (req, res) => {

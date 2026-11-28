@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Coffee guide import</title>
+<style>
+:root{--ink:#12203A;--muted:#5B6B82;--line:#DDE3EC;--blue:#1F5FD6;--bg:#F4F6F9}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:520px;margin:40px auto;padding:0 16px;display:flex;flex-direction:column;gap:14px}
+h1{font-size:24px;margin:0}p{margin:0;color:var(--muted)}
+label{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14px}
+input{font:inherit;padding:12px;border:1.5px solid var(--line);border-radius:12px;background:#fff}
+button{font:inherit;font-weight:700;padding:14px;border:0;border-radius:12px;background:var(--blue);color:#fff;cursor:pointer}
+button:disabled{opacity:.5}#out{white-space:pre-wrap;font-size:14px}
+</style></head><body><main>
+<h1>Coffee guide import</h1>
+<p>Upload the <b>coffee-guide-….json</b> file from the browser export. Each city is matched on Google the first time someone searches it.</p>
+<label>Admin password<input type="password" id="pw" autocomplete="current-password"></label>
+<label>File<input type="file" id="file" accept=".json,application/json"></label>
+<button id="go" onclick="up()">Import</button>
+<div id="out"></div>
+</main><script>
+async function up(){
+  var f=document.getElementById('file').files[0],out=document.getElementById('out'),b=document.getElementById('go');
+  if(!f){out.textContent='Choose the file first.';return}
+  b.disabled=true;out.textContent='Importing…';
+  try{
+    var data=JSON.parse(await f.text());
+    var r=await fetch('/api/admin/coffee-import',{method:'POST',headers:{'Content-Type':'application/json','x-admin-password':document.getElementById('pw').value},body:JSON.stringify(data)});
+    var j=await r.json();
+    out.textContent=r.ok?'✓ Imported '+j.cities+' cities, '+j.cafes+' cafés.':'Error: '+(j.error||r.status);
+  }catch(e){out.textContent='Error: '+e.message}
+  b.disabled=false;
+}
+</script></body></html>

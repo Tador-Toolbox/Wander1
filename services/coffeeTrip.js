@@ -80,6 +80,13 @@ async function cityGuide(cityName) {
   const slug = slugCity(cityName);
   if (!slug) return { city: '', found: false, cafes: [] };
   const cached = await CoffeeGuide.findOne({ city: slug }).lean().catch(() => null);
+  if (cached && cached.source === 'import') { // imported list: match to Google once (first request), then serve from the DB
+    if (cached.resolved) return cached;
+    const cafes = await resolve((cached.cafes || []).slice(0, 60).map(c => ({ name: c.name, slug: c.slug, url: c.url, winner: c.winner, rank: c.rank })), cityName, process.env.GOOGLE_MAPS_API_KEY);
+    await CoffeeGuide.updateOne({ city: slug }, { cafes, resolved: true, found: cafes.length > 0 });
+    console.log(`[coffeeTrip] ${slug}: imported list matched on Google → ${cafes.length} cafés`);
+    return { ...cached, cafes, resolved: true, found: cafes.length > 0 };
+  }
   if (cached && cached.ver === 2 && Date.now() - new Date(cached.fetchedAt).getTime() < WEEK) return cached; // older entries may be wrong 'not found'
   const trace = [];
   let list = await fetchList(slug, trace).catch(e => { trace.push('page error: ' + e.message.slice(0, 120)); console.log('[coffeeTrip] fetch error', e.message); return []; });
