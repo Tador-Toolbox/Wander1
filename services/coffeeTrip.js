@@ -77,9 +77,12 @@ async function resolve(cafes, city, key) {
 
 /** city name (English) → { city, found, cafes[] } */
 async function cityGuide(cityName) {
-  const slug = slugCity(cityName);
+  let slug = slugCity(cityName);
   if (!slug) return { city: '', found: false, cafes: [] };
-  const cached = await CoffeeGuide.findOne({ city: slug }).lean().catch(() => null);
+  let cached = await CoffeeGuide.findOne({ city: slug }).lean().catch(() => null);
+  // imported slugs sometimes carry the country: "skopje-northmacedonia", "valletta-malta", "funchal-portugal"
+  if (!cached) cached = await CoffeeGuide.findOne({ city: new RegExp('^' + slug + '-'), source: 'import' }).lean().catch(() => null);
+  if (cached && cached.source === 'import' && cached.city !== slug) slug = cached.city;
   if (cached && cached.source === 'import') { // imported list: match to Google once (first request), then serve from the DB
     if (cached.resolved) return cached;
     const cafes = await resolve((cached.cafes || []).slice(0, 60).map(c => ({ name: c.name, slug: c.slug, url: c.url, winner: c.winner, rank: c.rank })), cityName, process.env.GOOGLE_MAPS_API_KEY);
