@@ -84,6 +84,10 @@ async function cityGuide(cityName) {
   }
   if (!list.length) list = await listViaWeb(cityName, slug, trace);
   console.log(`[coffeeTrip] ${slug} trace: ${trace.join(' | ')}`);
+  if (!list.length && cached && cached.found && (cached.cafes || []).length) { // site/AI down → use the last good list, even if older than a week
+    console.log(`[coffeeTrip] ${slug}: using stale cache from ${cached.fetchedAt}`);
+    return cached;
+  }
   if (!list.length) return { city: slug, found: false, cafes: [], error: 'Could not read the guide right now', debug: trace.join(' · ') }; // not cached — try again later
   const cafes = await resolve(list.slice(0, 60), cityName, process.env.GOOGLE_MAPS_API_KEY);
   await CoffeeGuide.updateOne({ city: slug }, { city: slug, found: true, cafes, ver: 2, fetchedAt: new Date() }, { upsert: true });
