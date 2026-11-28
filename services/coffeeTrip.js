@@ -9,11 +9,13 @@ const slugCity = c => String(c || '').split(',')[0].trim().toLowerCase()
   .normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const decode = s => String(s || '').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&#0?39;|&#8217;/g, "'").replace(/&quot;/g, '"').replace(/&#8211;/g, '–').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
 
-async function fetchList(slug) {
+async function fetchList(slug, trace = []) {
   const r = await fetch(`${BASE}/${slug}/`, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36', 'Accept-Language': 'en' } });
+  trace.push(`page HTTP ${r.status}`);
   if (r.status === 404) return null;
   if (!r.ok) { console.log(`[coffeeTrip] ${slug}: guide page HTTP ${r.status}`); return []; }
   const html = await r.text();
+  trace.push(`page ${html.length} bytes, ${(html.match(/\/cafe\//g) || []).length} café links`);
   const out = [], seen = new Set();
   const re = /href="(?:https?:\/\/europeancoffeetrip\.com)?\/cafe\/([a-z0-9-]+)\/?"/gi;
   let m;
@@ -28,14 +30,15 @@ async function fetchList(slug) {
     const win = after.slice(0, 1500).match(/(20\d\d)\s*WINNER/i);
     out.push({ name, slug: slugC, url: `${BASE}/cafe/${slugC}/`, winner: win ? win[1] : '', rank: out.length + 1 });
   }
+  trace.push(`${out.length} cafés read`);
   console.log(`[coffeeTrip] ${slug}: ${out.length} cafés on the guide page`);
   return out;
 }
 
 // Fallback when the site blocks our server or the page layout changed: ask Gemini (with Google Search) for the guide's cafés
-async function listViaWeb(cityName, slug) {
+async function listViaWeb(cityName, slug, trace = []) {
   const key = process.env.GEMINI_API_KEY;
-  if (!key) return [];
+  if (!key) { trace.push('web: no GEMINI_API_KEY'); return []; }
   try {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${key}`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -43,13 +46,16 @@ async function listViaWeb(cityName, slug) {
         tools: [{ googleSearch: {} }], generationConfig: { temperature: 0, maxOutputTokens: 4000 } })
     });
     const d = await r.json();
+    if (!r.ok || d.error) trace.push(`web: Gemini HTTP ${r.status} ${(d.error && d.error.message || '').slice(0, 120)}`);
     const txt = (d.candidates?.[0]?.content?.parts || []).map(x => x.text || '').join('');
+    trace.push(`web: ${txt.length} chars, finish ${d.candidates?.[0]?.finishReason || '-'}`);
     const arr = JSON.parse((txt.match(/\[[\s\S]*\]/) || ['[]'])[0]);
     const out = (Array.isArray(arr) ? arr : []).filter(x => x && x.name).slice(0, 30)
       .map((x, i) => ({ name: String(x.name).slice(0, 80), slug: '', url: `${BASE}/${slug}/`, winner: String(x.winner || '').slice(0, 4), rank: i + 1 }));
+    trace.push(`web: ${out.length} cafés`);
     console.log(`[coffeeTrip] ${slug}: ${out.length} cafés via web search`);
     return out;
-  } catch (e) { console.log('[coffeeTrip] web fallback error', e.message); return []; }
+  } catch (e) { trace.push('web error: ' + e.message.slice(0, 120)); console.log('[coffeeTrip] web fallback error', e.message); return []; }
 }
 
 async function resolve(cafes, city, key) {
@@ -70,13 +76,15 @@ async function cityGuide(cityName) {
   if (!slug) return { city: '', found: false, cafes: [] };
   const cached = await CoffeeGuide.findOne({ city: slug }).lean().catch(() => null);
   if (cached && cached.ver === 2 && Date.now() - new Date(cached.fetchedAt).getTime() < WEEK) return cached; // older entries may be wrong 'not found'
-  let list = await fetchList(slug).catch(e => { console.log('[coffeeTrip] fetch error', e.message); return []; });
+  const trace = [];
+  let list = await fetchList(slug, trace).catch(e => { trace.push('page error: ' + e.message.slice(0, 120)); console.log('[coffeeTrip] fetch error', e.message); return []; });
   if (list === null) { // 404 = the guide has no page for this city
     await CoffeeGuide.updateOne({ city: slug }, { city: slug, found: false, cafes: [], ver: 2, fetchedAt: new Date() }, { upsert: true });
     return { city: slug, found: false, cafes: [] };
   }
-  if (!list.length) list = await listViaWeb(cityName, slug);
-  if (!list.length) return { city: slug, found: false, cafes: [], error: 'Could not read the guide right now' }; // not cached — try again later
+  if (!list.length) list = await listViaWeb(cityName, slug, trace);
+  console.log(`[coffeeTrip] ${slug} trace: ${trace.join(' | ')}`);
+  if (!list.length) return { city: slug, found: false, cafes: [], error: 'Could not read the guide right now', debug: trace.join(' · ') }; // not cached — try again later
   const cafes = await resolve(list.slice(0, 60), cityName, process.env.GOOGLE_MAPS_API_KEY);
   await CoffeeGuide.updateOne({ city: slug }, { city: slug, found: true, cafes, ver: 2, fetchedAt: new Date() }, { upsert: true });
   console.log(`[coffeeTrip] ${slug}: ${cafes.length} cafés found on Google`);
