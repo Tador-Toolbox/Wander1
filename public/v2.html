@@ -1262,7 +1262,7 @@ async function findCoffee(city){
     if(!r.found){if(r.error){coffeeAsk(r.error+' for '+body.city+'. Try again, or another city.');if(r.debug)$('aiRes').insertAdjacentHTML('beforeend','<div class="sub" style="font-size:11px;margin-top:14px;opacity:.7">Details: '+esc(r.debug)+'</div>');return}
       $('aiRes').innerHTML='<button class="back" onclick="aiBack()">‹ Back</button><h2>Specialty coffee</h2><div class="loading">No European Coffee Trip guide for '+esc(body.city)+'. The guide covers European cities only.</div>';return}
     var items=r.cafes.map(function(c){
-      var bits=[];if(c.winner)bits.push('🏆 Award-winning café ('+c.winner+')');if(c.rating)bits.push('★'+c.rating);
+      var bits=[c.slug?'✓ In the guide':'AI pick'];if(c.winner)bits.push('🏆 Award-winning café ('+c.winner+')');if(c.rating)bits.push('★'+c.rating);
       if(c.distM!=null)bits.push(c.distM<1000?c.distM+' m':(c.distM/1000).toFixed(1)+' km');
       return {name:c.name,why:'☕ '+bits.join(' · '),address:c.address,lat:c.lat,lng:c.lng,placeId:c.placeId,guideUrl:c.url};
     });
