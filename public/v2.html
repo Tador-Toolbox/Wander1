@@ -1267,6 +1267,7 @@ async function findCoffee(city){
       return {name:c.name,why:'☕ '+bits.join(' · '),address:c.address,lat:c.lat,lng:c.lng,placeId:c.placeId,guideUrl:c.url};
     });
     aiShowResults('Specialty coffee '+(body.lat!=null?'near you':'in '+body.city)+' · '+r.total+' in the guide',items);
+    $('aiRes').insertAdjacentHTML('beforeend','<div class="sub" style="font-size:11px;margin-top:10px;opacity:.7">Source: '+esc({import:'the guide list (imported)',page:'the guide page',web:'AI web search (not the guide list)',saved:'saved list'}[r.from]||r.from||'?')+' · city: '+esc(r.guideCity||'')+'</div>');
     var more=$('aiMoreBtn');if(more)more.remove();
     $('aiRes').insertAdjacentHTML('beforeend','<div class="sub" style="font-size:12px;margin-top:8px">Picks from <a href="https://europeancoffeetrip.com/'+encodeURIComponent((body.city||'').toLowerCase())+'/" target="_blank" style="color:var(--blue)">European Coffee Trip</a>'+(body.lat!=null?'. Award winners first, then the rest — each nearest first (within ~4 km of you).':'. Award winners first, then by Google rating.')+'</div>');
   }catch(e){aiErr(e)}

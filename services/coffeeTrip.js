@@ -84,30 +84,31 @@ async function cityGuide(cityName) {
   if (!cached) cached = await CoffeeGuide.findOne({ city: new RegExp('^' + slug + '-'), source: 'import' }).lean().catch(() => null);
   if (cached && cached.source === 'import' && cached.city !== slug) slug = cached.city;
   if (cached && cached.source === 'import') { // imported list: match to Google once (first request), then serve from the DB
-    if (cached.resolved) return cached;
+    if (cached.resolved) return { ...cached, from: 'import' };
     const cafes = await resolve((cached.cafes || []).slice(0, 60).map(c => ({ name: c.name, slug: c.slug, url: c.url, winner: c.winner, rank: c.rank })), cityName, process.env.GOOGLE_MAPS_API_KEY);
     await CoffeeGuide.updateOne({ city: slug }, { cafes, resolved: true, found: cafes.length > 0 });
     console.log(`[coffeeTrip] ${slug}: imported list matched on Google → ${cafes.length} cafés`);
-    return { ...cached, cafes, resolved: true, found: cafes.length > 0 };
+    return { ...cached, cafes, resolved: true, found: cafes.length > 0, from: 'import' };
   }
-  if (cached && cached.ver === 2 && Date.now() - new Date(cached.fetchedAt).getTime() < WEEK) return cached; // older entries may be wrong 'not found'
+  if (cached && cached.ver === 2 && Date.now() - new Date(cached.fetchedAt).getTime() < WEEK) return { ...cached, from: cached.from || 'saved' }; // older entries may be wrong 'not found'
   const trace = [];
   let list = await fetchList(slug, trace).catch(e => { trace.push('page error: ' + e.message.slice(0, 120)); console.log('[coffeeTrip] fetch error', e.message); return []; });
   if (list === null) { // 404 = the guide has no page for this city
     await CoffeeGuide.updateOne({ city: slug }, { city: slug, found: false, cafes: [], ver: 2, fetchedAt: new Date() }, { upsert: true });
     return { city: slug, found: false, cafes: [] };
   }
+  let from = list && list.length ? 'page' : 'web';
   if (!list.length) list = await listViaWeb(cityName, slug, trace);
   console.log(`[coffeeTrip] ${slug} trace: ${trace.join(' | ')}`);
   if (!list.length && cached && cached.found && (cached.cafes || []).length) { // site/AI down → use the last good list, even if older than a week
     console.log(`[coffeeTrip] ${slug}: using stale cache from ${cached.fetchedAt}`);
-    return cached;
+    return { ...cached, from: 'saved' };
   }
   if (!list.length) return { city: slug, found: false, cafes: [], error: 'Could not read the guide right now', debug: trace.join(' · ') }; // not cached — try again later
   const cafes = await resolve(list.slice(0, 60), cityName, process.env.GOOGLE_MAPS_API_KEY);
-  await CoffeeGuide.updateOne({ city: slug }, { city: slug, found: true, cafes, ver: 2, fetchedAt: new Date() }, { upsert: true });
-  console.log(`[coffeeTrip] ${slug}: ${cafes.length} cafés found on Google`);
-  return { city: slug, found: true, cafes };
+  await CoffeeGuide.updateOne({ city: slug }, { city: slug, found: true, cafes, ver: 2, from, fetchedAt: new Date() }, { upsert: true });
+  console.log(`[coffeeTrip] ${slug}: ${cafes.length} cafés found on Google (from ${from})`);
+  return { city: slug, found: true, cafes, from };
 }
 
 module.exports = { cityGuide, slugCity };

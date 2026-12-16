@@ -13,6 +13,7 @@ const coffeeGuideSchema = new mongoose.Schema({
   source:    String,   // 'import' = loaded from the browser export (never expires; refreshed by a new import)
   resolved:  Boolean,  // import only: cafés already matched to Google
   country:   String,
+  from:      String,   // where the list came from: import / page / web
   fetchedAt: { type: Date, default: Date.now }
 });
 
