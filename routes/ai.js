@@ -620,13 +620,21 @@ router.post('/michelin', auth, async (req, res) => {
       (String(a.name).toLowerCase().slice(0, 8) === String(b.name).toLowerCase().slice(0, 8) && rs.km(a, b) < 0.06);
     const add = (x, flag) => { const hit = list.find(y => same(y, x)); if (hit) { hit[flag] = true; if (!hit.rating && x.rating) { hit.rating = x.rating; hit.reviews = x.reviews; } } else list.push({ ...x, rank: -1, [flag]: true }); };
     bc.forEach(x => add(x, 'bcbm'));
+    // TheFork (imported): its rating on every matching place, and its best places as an extra source
+    const tf = await rs.theforkAround(lat, lng, near ? 3 : 12).catch(() => []);
+    const tfName = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+    const tfMatch = r => tf.find(t => rs.km(t, r) < 0.08 && (tfName(t.name).slice(0, 6) === tfName(r.name).slice(0, 6) || tfName(r.name).includes(tfName(t.name)) || tfName(t.name).includes(tfName(r.name))));
     ff.filter(x => x.type === 'restaurant' && !x.closed && x.lat != null && rs.km({ lat, lng }, x) <= (near ? 3 : 12))
       .forEach(x => add({ ...x, cuisine: '', address: x.gaddress || x.address, url: x.url }, 'fifty'));
     gf.forEach(x => add(x, q ? 'hit' : 'fav'));
     const center = { lat, lng };
+    list.forEach(r => { const t = tfMatch(r); if (t) r.tf = { rating: t.rating, reviews: t.reviews, topRank: t.topRank, url: t.url }; });
+    if (!q) tf.filter(t => (t.topRank || (t.rating >= 9.2 && t.reviews >= 200)) && !list.some(r => r.tf && r.tf.url === t.url))
+      .forEach(t => list.push({ name: t.name, lat: t.lat, lng: t.lng, address: t.address, cuisine: t.cuisine, rank: -1, tf: { rating: t.rating, reviews: t.reviews, topRank: t.topRank, url: t.url } }));
     list.forEach(r => {
       if ((r.rating || 0) >= 4.5 && (r.reviews || 0) >= 300) r.fav = true; // Google agrees too
-      r.sources = (r.michelin ? 1 : 0) + (r.bcbm ? 1 : 0) + (r.fifty ? 1 : 0) + (r.fav ? 1 : 0);
+      r.tfTop = !!(r.tf && (r.tf.topRank || (r.tf.rating >= 9.2 && r.tf.reviews >= 200)));
+      r.sources = (r.michelin ? 1 : 0) + (r.bcbm ? 1 : 0) + (r.fifty ? 1 : 0) + (r.fav ? 1 : 0) + (r.tfTop ? 1 : 0);
       r.distM = Math.round(rs.km(center, r) * 1000);
     });
     if (q) { // keep what matches the search: Google's hits, plus guide places whose cuisine or name matches

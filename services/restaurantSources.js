@@ -90,4 +90,12 @@ async function googleSearch(q, lat, lng, radiusM, key) {
   return out;
 }
 
-module.exports = { bcbmAround, googleFavourites, googleSearch, km };
+/** TheFork restaurants (imported from the browser export) within maxKm of the point */
+async function theforkAround(lat, lng, maxKm) {
+  const docs = await GuideCache.find({ key: /^thefork:/ }, { items: 1 }).lean().catch(() => []);
+  const out = [];
+  docs.forEach(d => (d.items || []).forEach(x => { if (km({ lat, lng }, x) <= maxKm) out.push(x); }));
+  return out;
+}
+
+module.exports = { bcbmAround, googleFavourites, googleSearch, theforkAround, km };
