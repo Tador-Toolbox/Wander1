@@ -609,21 +609,26 @@ router.post('/michelin', auth, async (req, res) => {
     list = list.filter(r => !r.closed).map(r => ({ ...r, michelin: true }));
     // More sources, cross-checked: Boa Cama Boa Mesa (Portugal) + Google local favourites (★4.5+, 300+ reviews)
     const rs = require('../services/restaurantSources');
+    const q = String(req.body.q || '').trim().slice(0, 60);
     const [bc, gf] = await Promise.all([
       rs.bcbmAround(lat, lng, near ? 3 : 12, key).catch(e => { console.log('[ai/michelin] bcbm', e.message); return []; }),
-      rs.googleFavourites(lat, lng, near ? 1500 : 4000, key).catch(e => { console.log('[ai/michelin] google', e.message); return []; })
+      (q ? rs.googleSearch(q, lat, lng, near ? 2500 : 6000, key) : rs.googleFavourites(lat, lng, near ? 1500 : 4000, key)).catch(e => { console.log('[ai/michelin] google', e.message); return []; })
     ]);
     const same = (a, b) => (a.placeId && b.placeId && a.placeId === b.placeId) ||
       (String(a.name).toLowerCase().slice(0, 8) === String(b.name).toLowerCase().slice(0, 8) && rs.km(a, b) < 0.06);
     const add = (x, flag) => { const hit = list.find(y => same(y, x)); if (hit) { hit[flag] = true; if (!hit.rating && x.rating) { hit.rating = x.rating; hit.reviews = x.reviews; } } else list.push({ ...x, rank: -1, [flag]: true }); };
     bc.forEach(x => add(x, 'bcbm'));
-    gf.forEach(x => add(x, 'fav'));
+    gf.forEach(x => add(x, q ? 'hit' : 'fav'));
     const center = { lat, lng };
     list.forEach(r => {
       if ((r.rating || 0) >= 4.5 && (r.reviews || 0) >= 300) r.fav = true; // Google agrees too
       r.sources = (r.michelin ? 1 : 0) + (r.bcbm ? 1 : 0) + (r.fav ? 1 : 0);
       r.distM = Math.round(rs.km(center, r) * 1000);
     });
+    if (q) { // keep what matches the search: Google's hits, plus guide places whose cuisine or name matches
+      const w = q.toLowerCase();
+      list = list.filter(r => r.hit || String((r.cuisine || '') + ' ' + r.name).toLowerCase().includes(w));
+    }
     list.sort((a, b) => a.distM - b.distM);
     list = list.slice(0, 40);
     console.log(`[ai/michelin] ${near ? 'near ' + lat.toFixed(3) + ',' + lng.toFixed(3) : city}: michelin ${total}, bcbm ${bc.length}, google favourites ${gf.length} → ${list.length}`);

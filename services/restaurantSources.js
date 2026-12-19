@@ -72,4 +72,22 @@ async function googleFavourites(lat, lng, radiusM, key) {
   return out;
 }
 
-module.exports = { bcbmAround, googleFavourites, km };
+/** Search by what you feel like ("ramen", "vegan"): Google text search near the point, well rated only (★4.4+, 100+ reviews) */
+async function googleSearch(q, lat, lng, radiusM, key) {
+  const out = []; let token = '';
+  for (let page = 0; page < 2; page++) {
+    const u = `https://maps.googleapis.com/maps/api/place/textsearch/json?query=${encodeURIComponent(q + ' restaurant')}&location=${lat},${lng}&radius=${radiusM}${token ? '&pagetoken=' + token : ''}&key=${key}`;
+    if (token) await new Promise(r => setTimeout(r, 2000));
+    const d = await (await fetch(u)).json().catch(() => ({}));
+    (d.results || []).forEach(r => {
+      if (!r.geometry || km({ lat, lng }, r.geometry.location) * 1000 > radiusM * 1.5) return;
+      if ((r.rating || 0) >= 4.4 && (r.user_ratings_total || 0) >= 100 && !CHAINS.test(r.name) && r.business_status !== 'CLOSED_PERMANENTLY')
+        out.push({ name: r.name, placeId: r.place_id, lat: r.geometry.location.lat, lng: r.geometry.location.lng, address: r.formatted_address || '',
+          rating: r.rating, reviews: r.user_ratings_total, price: r.price_level ? '€'.repeat(r.price_level) : '' });
+    });
+    token = d.next_page_token; if (!token) break;
+  }
+  return out;
+}
+
+module.exports = { bcbmAround, googleFavourites, googleSearch, km };

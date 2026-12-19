@@ -1276,8 +1276,12 @@ async function findCoffee(city){
   }catch(e){aiErr(e)}
 }
 /* ---------- MICHELIN Guide restaurants ---------- */
+var michQv='';
 function michelinForm(){
-  openSheet('<div class="grab"></div><h2>Find a restaurant</h2><div class="sub">Top restaurants, nearest first. Each shows its stars or Bib Gourmand and its Google rating.</div>'+
+  michQv='';
+  openSheet('<div class="grab"></div><h2>Find a restaurant</h2><div class="sub">Top restaurants, nearest first: MICHELIN, local guides and Google favourites.</div>'+
+    '<label class="lbl">What do you feel like? (optional)<input class="field" id="michQ" oninput="michQv=this.value" placeholder="e.g. ramen, vegan, seafood, brunch"></label>'+
+    '<div class="chips" style="display:flex;gap:6px;flex-wrap:wrap">'+['Seafood','Japanese','Vegan','Brunch','Pizza','Steak','Local food'].map(function(c){return '<button class="chip" style="height:32px;padding:0 12px;border-radius:99px;border:1.5px solid var(--line);background:#fff;font-weight:700;font-size:13px" onclick="$(\'michQ\').value=michQv=\''+c+'\'">'+c+'</button>'}).join('')+'</div>'+
     '<button class="btn blue" onclick="closeSheet();findMichelin(\'\')">📍 Near me</button>'+
     '<div class="sub" style="text-align:center">or</div>'+
     '<label class="lbl">City<input class="field" id="michCity" placeholder="e.g. Athens, Paris, Tokyo"></label>'+
@@ -1285,9 +1289,10 @@ function michelinForm(){
   try{new google.maps.places.Autocomplete($('michCity'),{types:['(cities)'],fields:['name']})}catch(e){}
 }
 async function findMichelin(city){
-  go('vAI');aiMode='michelin';aiTripId=null;aiLoading('Finding restaurants'+(city?' in '+city:' near you')+'…');
+  var q=String(michQv||'').trim();
+  go('vAI');aiMode='michelin';aiTripId=null;aiLoading('Finding '+(q?q+' ':'')+'restaurants'+(city?' in '+city:' near you')+'…');
   try{
-    var body={city:city};
+    var body={city:city,q:q};
     if(!city){var pos=await getPos();if(!pos)throw new Error('location is blocked — type a city instead');body.lat=pos.lat;body.lng=pos.lng}
     var r=await api('/ai/michelin',{method:'POST',body:body});
     if(!r.restaurants.length){$('aiRes').innerHTML='<button class="back" onclick="aiBack()">‹ Back</button><h2>Find a restaurant</h2><div class="loading">No top restaurants found '+(r.near?'near you':'in '+esc(city))+'. Try a bigger city nearby.</div>';return}
@@ -1301,7 +1306,7 @@ async function findMichelin(city){
       return {name:x.name,why:bits+(info?' · '+info:''),address:x.address||'',lat:x.lat,lng:x.lng,placeId:x.placeId||'',photo:x.photo||'',ev:x.url?{web:x.url}:null,
         pin:x.michelin?(x.rank>=1?'#C99700':x.rank>0?'#C2551A':'#5B6B82'):x.bcbm?'#1E7A45':'#1F5FD6'};
     });
-    aiShowResults('Restaurants '+(r.near?'near you':'in '+city)+' · '+r.total+' places',items);
+    aiShowResults((q?q.charAt(0).toUpperCase()+q.slice(1)+' ':'Restaurants ')+(r.near?'near you':'in '+city)+' · '+r.total+' places',items);
     var more=$('aiMoreBtn');if(more)more.remove();
     $('aiRes').insertAdjacentHTML('beforeend','<div class="sub" style="font-size:12px;margin-top:8px">'+(r.near?'Nearest first.':'Closest to the city centre first.')+' Sources: MICHELIN Guide, Boa Cama Boa Mesa (Portugal) and Google local favourites (★4.5+ with 300+ reviews). Map pins: gold = stars, orange = Bib Gourmand, grey = MICHELIN Guide, green = Boa Cama Boa Mesa, blue = Google favourite.</div>');
   }catch(e){aiErr(e)}
