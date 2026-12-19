@@ -641,8 +641,32 @@ router.post('/michelin', auth, async (req, res) => {
       const w = q.toLowerCase();
       list = list.filter(r => r.hit || String((r.cuisine || '') + ' ' + r.name).toLowerCase().includes(w));
     }
-    list.sort((a, b) => a.distM - b.distM);
-    list = list.slice(0, 40);
+    if (req.body.smart) { // 🧠 Smart AI: one 0–100 score from every source, best 10 first
+      const shrink = (v, n) => { const w = Math.min(1, Math.log10((n || 0) + 1) / 3); return 70 + (v - 70) * w; };
+      const clamp = v => Math.max(0, Math.min(100, v));
+      list.forEach(r => {
+        const parts = [];
+        if (r.rating) parts.push(shrink(clamp((r.rating - 3.5) / 1.5 * 100), r.reviews));
+        if (r.tf && r.tf.rating) parts.push(shrink(clamp((r.tf.rating - 7) / 3 * 100), r.tf.reviews));
+        if (r.michelin) parts.push(r.rank >= 3 ? 100 : r.rank >= 2 ? 95 : r.rank >= 1 ? 90 : r.rank > 0 ? 85 : 80);
+        if (r.fifty) parts.push(85);
+        if (r.bcbm) parts.push(82);
+        const n = parts.length;
+        r.smart = n ? Math.round(Math.min(100, parts.reduce((a, b) => a + b, 0) / n + 2 * (n - 1))) : 0;
+        r.smartN = n;
+      });
+      list = list.filter(r => r.smart && r.distM <= (near ? 2500 : 8000)).sort((a, b) => b.smart - a.smart || a.distM - b.distM).slice(0, 10);
+      // one line each: why it's recommended (best effort — list still shows without it)
+      try {
+        const lines = list.map((r, i) => `${i + 1}. ${r.name} — ${[r.michelin && r.award, r.fifty && '50 Best Discovery', r.bcbm && 'Boa Cama Boa Mesa', r.tf && r.tf.rating && 'TheFork ' + r.tf.rating + (r.tf.topRank ? ' (#' + r.tf.topRank + ' in town)' : ''), r.rating && 'Google ' + r.rating + ' (' + r.reviews + ')', r.cuisine].filter(Boolean).join(', ')}`).join('\n');
+        const txt = await Promise.race([callAI(`For each restaurant write ONE short sentence (max 16 words) on why it is worth going, based only on these facts. Do not invent dishes. Reply ONLY JSON array of strings in the same order.\n${lines}`, 900), new Promise(r => setTimeout(() => r(''), 12000))]);
+        const arr = extractJSON(txt);
+        if (Array.isArray(arr)) list.forEach((r, i) => { if (typeof arr[i] === 'string') r.reason = arr[i].slice(0, 160); });
+      } catch (e) { console.log('[ai/michelin] smart reasons', e.message); }
+    } else {
+      list.sort((a, b) => a.distM - b.distM);
+      list = list.slice(0, 40);
+    }
     console.log(`[ai/michelin] ${near ? 'near ' + lat.toFixed(3) + ',' + lng.toFixed(3) : city}: michelin ${total}, bcbm ${bc.length}, 50best ${ff.length} (${townName}), google favourites ${gf.length} → ${list.length}`);
     res.json({ total: list.length, michelinTotal: total, near, restaurants: list });
   } catch (e) {
