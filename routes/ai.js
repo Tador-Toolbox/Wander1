@@ -610,19 +610,23 @@ router.post('/michelin', auth, async (req, res) => {
     // More sources, cross-checked: Boa Cama Boa Mesa (Portugal) + Google local favourites (★4.5+, 300+ reviews)
     const rs = require('../services/restaurantSources');
     const q = String(req.body.q || '').trim().slice(0, 60);
-    const [bc, gf] = await Promise.all([
+    const townName = String(req.body.town || city || '').split(',')[0].trim();
+    const [bc, gf, ff] = await Promise.all([
       rs.bcbmAround(lat, lng, near ? 3 : 12, key).catch(e => { console.log('[ai/michelin] bcbm', e.message); return []; }),
-      (q ? rs.googleSearch(q, lat, lng, near ? 2500 : 6000, key) : rs.googleFavourites(lat, lng, near ? 1500 : 4000, key)).catch(e => { console.log('[ai/michelin] google', e.message); return []; })
+      (q ? rs.googleSearch(q, lat, lng, near ? 2500 : 6000, key) : rs.googleFavourites(lat, lng, near ? 1500 : 4000, key)).catch(e => { console.log('[ai/michelin] google', e.message); return []; }),
+      townName ? require('../services/fifty').town(townName, key).catch(e => { console.log('[ai/michelin] fifty', e.message); return []; }) : []
     ]);
     const same = (a, b) => (a.placeId && b.placeId && a.placeId === b.placeId) ||
       (String(a.name).toLowerCase().slice(0, 8) === String(b.name).toLowerCase().slice(0, 8) && rs.km(a, b) < 0.06);
     const add = (x, flag) => { const hit = list.find(y => same(y, x)); if (hit) { hit[flag] = true; if (!hit.rating && x.rating) { hit.rating = x.rating; hit.reviews = x.reviews; } } else list.push({ ...x, rank: -1, [flag]: true }); };
     bc.forEach(x => add(x, 'bcbm'));
+    ff.filter(x => x.type === 'restaurant' && !x.closed && x.lat != null && rs.km({ lat, lng }, x) <= (near ? 3 : 12))
+      .forEach(x => add({ ...x, cuisine: '', address: x.gaddress || x.address, url: x.url }, 'fifty'));
     gf.forEach(x => add(x, q ? 'hit' : 'fav'));
     const center = { lat, lng };
     list.forEach(r => {
       if ((r.rating || 0) >= 4.5 && (r.reviews || 0) >= 300) r.fav = true; // Google agrees too
-      r.sources = (r.michelin ? 1 : 0) + (r.bcbm ? 1 : 0) + (r.fav ? 1 : 0);
+      r.sources = (r.michelin ? 1 : 0) + (r.bcbm ? 1 : 0) + (r.fifty ? 1 : 0) + (r.fav ? 1 : 0);
       r.distM = Math.round(rs.km(center, r) * 1000);
     });
     if (q) { // keep what matches the search: Google's hits, plus guide places whose cuisine or name matches
@@ -631,7 +635,7 @@ router.post('/michelin', auth, async (req, res) => {
     }
     list.sort((a, b) => a.distM - b.distM);
     list = list.slice(0, 40);
-    console.log(`[ai/michelin] ${near ? 'near ' + lat.toFixed(3) + ',' + lng.toFixed(3) : city}: michelin ${total}, bcbm ${bc.length}, google favourites ${gf.length} → ${list.length}`);
+    console.log(`[ai/michelin] ${near ? 'near ' + lat.toFixed(3) + ',' + lng.toFixed(3) : city}: michelin ${total}, bcbm ${bc.length}, 50best ${ff.length} (${townName}), google favourites ${gf.length} → ${list.length}`);
     res.json({ total: list.length, michelinTotal: total, near, restaurants: list });
   } catch (e) {
     console.error('[ai/michelin]', e.message);

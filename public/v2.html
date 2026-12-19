@@ -1293,22 +1293,23 @@ async function findMichelin(city){
   go('vAI');aiMode='michelin';aiTripId=null;aiLoading('Finding '+(q?q+' ':'')+'restaurants'+(city?' in '+city:' near you')+'…');
   try{
     var body={city:city,q:q};
-    if(!city){var pos=await getPos();if(!pos)throw new Error('location is blocked — type a city instead');body.lat=pos.lat;body.lng=pos.lng}
+    if(!city){var pos=await getPos();if(!pos)throw new Error('location is blocked — type a city instead');body.lat=pos.lat;body.lng=pos.lng;body.town=await cityName(pos).catch(function(){return ''})}
     var r=await api('/ai/michelin',{method:'POST',body:body});
     if(!r.restaurants.length){$('aiRes').innerHTML='<button class="back" onclick="aiBack()">‹ Back</button><h2>Find a restaurant</h2><div class="loading">No top restaurants found '+(r.near?'near you':'in '+esc(city))+'. Try a bigger city nearby.</div>';return}
     var items=r.restaurants.map(function(x){
       var src=[];
       if(x.michelin)src.push(x.award+(x.green?' 🌿 Green Star':''));
       if(x.bcbm)src.push('Boa Cama Boa Mesa');
+      if(x.fifty)src.push('50 Best Discovery');
       if(x.fav)src.push('🔥 Local favourite');
       var bits=(x.sources>=2?'✨ Recommended by '+x.sources+' sources · ':'')+src.join(' · ');
       var info=[x.rating?'Google ★'+x.rating+(x.reviews?' ('+Number(x.reviews).toLocaleString('en')+')':''):'',(x.distM<1000?x.distM+' m':(x.distM/1000).toFixed(1)+' km'),x.cuisine,x.price].filter(Boolean).join(' · ');
       return {name:x.name,why:bits+(info?' · '+info:''),address:x.address||'',lat:x.lat,lng:x.lng,placeId:x.placeId||'',photo:x.photo||'',ev:x.url?{web:x.url}:null,
-        pin:x.michelin?(x.rank>=1?'#C99700':x.rank>0?'#C2551A':'#5B6B82'):x.bcbm?'#1E7A45':'#1F5FD6'};
+        pin:x.michelin?(x.rank>=1?'#C99700':x.rank>0?'#C2551A':'#5B6B82'):x.bcbm?'#1E7A45':x.fifty?'#5B3FC4':'#1F5FD6'};
     });
     aiShowResults((q?q.charAt(0).toUpperCase()+q.slice(1)+' ':'Restaurants ')+(r.near?'near you':'in '+city)+' · '+r.total+' places',items);
     var more=$('aiMoreBtn');if(more)more.remove();
-    $('aiRes').insertAdjacentHTML('beforeend','<div class="sub" style="font-size:12px;margin-top:8px">'+(r.near?'Nearest first.':'Closest to the city centre first.')+' Sources: MICHELIN Guide, Boa Cama Boa Mesa (Portugal) and Google local favourites (★4.5+ with 300+ reviews). Map pins: gold = stars, orange = Bib Gourmand, grey = MICHELIN Guide, green = Boa Cama Boa Mesa, blue = Google favourite.</div>');
+    $('aiRes').insertAdjacentHTML('beforeend','<div class="sub" style="font-size:12px;margin-top:8px">'+(r.near?'Nearest first.':'Closest to the city centre first.')+' Sources: MICHELIN Guide, 50 Best Discovery, Boa Cama Boa Mesa (Portugal) and Google local favourites (★4.5+ with 300+ reviews). Map pins: gold = stars, orange = Bib Gourmand, grey = MICHELIN Guide, purple = 50 Best Discovery, green = Boa Cama Boa Mesa, blue = Google favourite.</div>');
   }catch(e){aiErr(e)}
 }
 /* ---------- Power plugs: socket types, voltage and frequency by country ---------- */
