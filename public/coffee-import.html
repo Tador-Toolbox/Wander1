@@ -16,8 +16,13 @@ button:disabled{opacity:.5}#out{white-space:pre-wrap;font-size:14px}
 <label>Admin password<input type="password" id="pw" autocomplete="current-password"></label>
 <label>File<input type="file" id="file" accept=".json,application/json"></label>
 <button id="go" onclick="up()">Import</button>
+<button onclick="tfTest()" style="background:#E6EAF0;color:var(--ink)">Test: can the server read TheFork directly?</button>
 <div id="out"></div>
 </main><script>
+async function tfTest(){
+  var out=document.getElementById('out');out.textContent='Testing…';
+  try{var r=await fetch('/api/admin/thefork-test',{headers:{'x-admin-password':document.getElementById('pw').value}});var j=await r.json();out.textContent=r.ok?'TheFork test: '+j.trace.join(' · '):'Error: '+(j.error||r.status)}catch(e){out.textContent='Error: '+e.message}
+}
 async function up(){
   var f=document.getElementById('file').files[0],out=document.getElementById('out'),b=document.getElementById('go');
   if(!f){out.textContent='Choose the file first.';return}

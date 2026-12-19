@@ -319,6 +319,27 @@ router.post('/coffee-import', adminAuth, async (req, res) => {
   }
 });
 
+/* GET /api/admin/thefork-test — can our server read TheFork directly? (Porto list) */
+router.get('/thefork-test', adminAuth, async (req, res) => {
+  const H = { 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36', 'Accept-Language': 'en-US,en;q=0.9', 'Accept': 'text/html,application/json;q=0.9,*/*;q=0.8' };
+  const trace = [];
+  try {
+    const r1 = await fetch('https://www.thefork.com/restaurants/porto-c434086', { headers: H });
+    const html = await r1.text();
+    trace.push(`city page HTTP ${r1.status}, ${html.length} bytes${/datadome/i.test(html) ? ', DataDome challenge' : ''}`);
+    const build = (html.match(/"buildId":"([^"]+)"/) || [])[1];
+    trace.push(build ? 'buildId found' : 'no buildId');
+    if (build) {
+      const r2 = await fetch(`https://www.thefork.com/_next/data/${build}/en-US/restaurants/porto-c434086.json`, { headers: H });
+      const t = await r2.text();
+      let n = 0; try { n = JSON.parse(t).pageProps.searchPageResultsFetchResult.list.length; } catch (e) {}
+      trace.push(`data HTTP ${r2.status}, ${n} restaurants`);
+    }
+  } catch (e) { trace.push('error ' + e.message); }
+  console.log('[admin/thefork-test]', trace.join(' | '));
+  res.json({ trace });
+});
+
 /* POST /api/admin/thefork-import — { source:'thefork', city, restaurants:[{name,rating,reviews,lat,lng,…}] } from the browser export (personal use) */
 router.post('/thefork-import', adminAuth, async (req, res) => {
   try {
