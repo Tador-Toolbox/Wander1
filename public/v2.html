@@ -106,6 +106,9 @@ select.field{appearance:none;-webkit-appearance:none;background:#fff url("data:i
 #aiRes{padding:0 16px 24px;display:flex;flex-direction:column;gap:12px}
 .back{display:flex;align-items:center;gap:6px;font-weight:700;color:var(--blue);font-size:15px;padding:4px 0;align-self:flex-start}
 .sug{display:flex;align-items:center;gap:12px;padding:12px;border-radius:16px;background:#fff;box-shadow:0 1px 6px rgba(18,32,58,.08)}
+.lmSw{display:flex;background:#E6EAF0;border-radius:12px;padding:3px;gap:3px;margin:4px 0 2px}.lmSw button{flex:1;height:36px;border-radius:9px;font-weight:700;font-size:14px;color:var(--muted)}.lmSw button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(18,32,58,.12)}
+#resMap{display:none;height:58vh;border-radius:16px;overflow:hidden}.mapMode #resMap{display:block}.mapMode .sug,.mapMode #aiMoreBtn,.mapMode .resH3{display:none}
+#resCard:empty{display:none}#resCard{display:none}.mapMode #resCard{display:flex}
 .sug .thumb{width:56px;height:56px;border-radius:12px;background:#DDE3EA center/cover no-repeat;flex:none}
 .sug .t{flex:1;min-width:0;text-align:left}.sug b{display:block;font-size:15px}.sug small{display:block;font-size:13px;color:var(--muted);margin-top:2px}
 .match{display:inline-block;margin:6px 6px 0 0;font-size:12px;font-weight:800;color:#1E7A45;background:#E7F4EC;padding:3px 8px;border-radius:999px}
@@ -1291,7 +1294,7 @@ async function findMichelin(city){
     var items=r.restaurants.map(function(x){
       var bits=[x.award+(x.green?' · 🌿 Green Star':'')];
       var info=[x.rating?'Google ★'+x.rating:'Google: no rating',r.near?(x.distM<1000?x.distM+' m':(x.distM/1000).toFixed(1)+' km'):'',x.cuisine,x.price].filter(Boolean).join(' · ');
-      return {name:x.name,why:bits.join('')+(info?' · '+info:''),address:x.address||'',lat:x.lat,lng:x.lng,placeId:x.placeId||'',photo:x.photo||'',ev:x.url?{web:x.url}:null};
+      return {name:x.name,why:bits.join('')+(info?' · '+info:''),address:x.address||'',lat:x.lat,lng:x.lng,placeId:x.placeId||'',photo:x.photo||'',ev:x.url?{web:x.url}:null,pin:x.rank>=1?'#C99700':x.rank>0?'#C2551A':'#5B6B82'};
     });
     aiShowResults('Restaurants '+(r.near?'near you':'in '+city)+' · '+r.total+' in the guide',items);
     var more=$('aiMoreBtn');if(more)more.remove();
@@ -1475,10 +1478,10 @@ function shopWhy(p,today){
 }
 function drawShopping(){
   var d=shopData;aiResults=[];
-  var h='<button class="back" onclick="aiBack()">‹ Back</button><h2 class="display" style="font-size:22px">Shopping '+(d.area?'in '+esc(d.area):'near you')+'</h2>';
+  var h='<button class="back" onclick="aiBack()">‹ Back</button><h2 class="display" style="font-size:22px">Shopping '+(d.area?'in '+esc(d.area):'near you')+'</h2>'+listMapHtml();
   var sec=function(title,icon,list){
     if(!list.length)return;
-    h+='<h3 style="font-size:17px;margin-top:10px">'+icon+' '+title+'</h3>';
+    h+='<h3 class="resH3" style="font-size:17px;margin-top:10px">'+icon+' '+title+'</h3>';
     list.forEach(function(p){
       var why=shopWhy(p,d.today);
       var i=aiResults.push({name:p.name,why:why,address:p.address,lat:p.lat,lng:p.lng,placeId:p.placeId})-1;
@@ -1493,7 +1496,7 @@ function drawShopping(){
   sec('Markets','🧺',mk);sec('Malls','🛍️',d.malls||[]);sec('Shopping streets','🚶',d.streets||[]);
   if(!aiResults.length)h+='<div class="loading">No shopping places found here.</div>';
   else if(mk.some(function(m){return m.daysFromWeb}))h+='<div class="sub" style="font-size:12px;margin-top:8px">Some market days come from a web search — worth confirming before you go.</div>';
-  $('aiRes').innerHTML=h;
+  $('aiRes').innerHTML=h;$('aiRes').classList.remove('mapMode');resMapObj=null;
   aiResults.forEach(function(p,i){
     if(!p.placeId||!window.google)return;
     new google.maps.places.PlacesService(map).getDetails({placeId:p.placeId,fields:['photos']},function(r){var el=$('aiTh'+i);if(el&&r&&r.photos&&r.photos[0])el.style.backgroundImage='url("'+r.photos[0].getUrl({maxWidth:300})+'")'});
@@ -1627,9 +1630,9 @@ async function shareUrl(url,title){
 
 /* ---------- AI ---------- */
 var aiResults=[];
-function aiBack(){$('aiRes').classList.add('hidden');$('aiHome').classList.remove('hidden')}
+function aiBack(){$('aiRes').classList.add('hidden');$('aiRes').classList.remove('mapMode');$('aiHome').classList.remove('hidden')}
 function aiLoading(t){
-  $('aiHome').classList.add('hidden');var r=$('aiRes');r.classList.remove('hidden');
+  $('aiHome').classList.add('hidden');var r=$('aiRes');r.classList.remove('hidden','mapMode');
   r.innerHTML='<button class="back" onclick="aiBack()">‹ Back</button><div class="loading"><div class="spin"></div>'+esc(t)+'</div>';
 }
 var aiMode=null,aiTitle='';
@@ -1647,7 +1650,7 @@ function aiShowResults(title,items,append){
   aiTitle=title;
   if(append){items=items.filter(function(p){return !aiSeen(p.placeId,p.name)});aiResults=aiResults.concat(items);items=aiResults}
   else aiResults=items;
-  var h='<button class="back" onclick="aiBack()">‹ Back</button><h2 class="display" style="font-size:22px">'+esc(title)+'</h2>';
+  var h='<button class="back" onclick="aiBack()">‹ Back</button><h2 class="display" style="font-size:22px">'+esc(title)+'</h2>'+(items.some(function(p){return p.lat!=null})?listMapHtml():'');
   var tn=aiMode==='events'?tonightHtml():'';
   if(tn)h+=tn+'<h3 style="font-size:17px;margin-top:6px">📍 Places for you</h3>';
   if(!items.length)h+='<div class="loading">'+(tn?'No venue picks right now.':'Nothing found right now. Try again later.')+'</div>';
@@ -1657,13 +1660,38 @@ function aiShowResults(title,items,append){
       aiAddBtn(i)+'</div>';
   });
   if(items.length)h+='<button class="btn soft" id="aiMoreBtn" style="width:100%;margin-top:4px" onclick="aiMore()">Find more places</button>';
-  $('aiRes').innerHTML=h;
+  $('aiRes').innerHTML=h;$('aiRes').classList.remove('mapMode');resMapObj=null;
   items.forEach(function(p,i){
     if(p.photo||!p.placeId||!window.google)return;
     new google.maps.places.PlacesService(map).getDetails({placeId:p.placeId,fields:['photos']},function(r){
       var el=$('aiTh'+i);if(el&&r&&r.photos&&r.photos[0])el.style.backgroundImage='url("'+r.photos[0].getUrl({maxWidth:300})+'")';
     });
   });
+}
+/* ---------- Results: List | Map ---------- */
+var resMapObj=null,resMarkers=[];
+function listMapHtml(){return '<div class="lmSw" role="tablist"><button class="on" id="lmL" onclick="listMap(0)">List</button><button id="lmM" onclick="listMap(1)">Map</button></div><div id="resMap"></div><div id="resCard" class="sug" style="margin-top:8px"></div>'}
+function listMap(on){
+  var box=$('aiRes');box.classList.toggle('mapMode',!!on);$('lmL').className=on?'':'on';$('lmM').className=on?'on':'';
+  if(!on)return;
+  $('resCard').innerHTML='';
+  if(!resMapObj){
+    resMapObj=new google.maps.Map($('resMap'),{center:myPos||{lat:0,lng:0},zoom:14,disableDefaultUI:true,zoomControl:true,clickableIcons:false,gestureHandling:'greedy'});
+    var b=new google.maps.LatLngBounds(),n=0;
+    resMarkers=aiResults.map(function(p,i){
+      if(p.lat==null)return null;
+      var c=p.pin||'#1F5FD6';
+      var svg='<svg xmlns="http://www.w3.org/2000/svg" width="34" height="42" viewBox="0 0 34 42"><path d="M17 41S2 25 2 16a15 15 0 0 1 30 0c0 9-15 25-15 25Z" fill="'+c+'" stroke="#fff" stroke-width="2.5"/><text x="17" y="21" text-anchor="middle" font-family="Arial" font-weight="700" font-size="13" fill="#fff">'+(i+1)+'</text></svg>';
+      var m=new google.maps.Marker({map:resMapObj,position:{lat:p.lat,lng:p.lng},title:p.name,icon:{url:'data:image/svg+xml;charset=UTF-8,'+encodeURIComponent(svg),scaledSize:new google.maps.Size(34,42),anchor:new google.maps.Point(17,41)},zIndex:100-i});
+      m.addListener('click',function(){resCard(i)});b.extend(m.getPosition());n++;return m;
+    });
+    if(myPos){new google.maps.Marker({map:resMapObj,position:myPos,icon:{path:google.maps.SymbolPath.CIRCLE,scale:7,fillColor:'#1F5FD6',fillOpacity:1,strokeColor:'#fff',strokeWeight:3},zIndex:999});b.extend(myPos)}
+    if(n>1||myPos)resMapObj.fitBounds(b,40);else if(n===1)resMapObj.setCenter(b.getCenter());
+  }
+}
+function resCard(i){
+  var p=aiResults[i];if(!p)return;
+  $('resCard').innerHTML='<button class="t" onclick="aiShow('+i+')"><b>'+(i+1)+'. '+esc(p.name)+'</b><small>'+esc(p.why||p.address||'')+'</small></button>'+aiAddBtn(i).replace('id="aiAdd'+i+'"','id="aiAddC'+i+'"');
 }
 function aiErr(e){$('aiRes').innerHTML='<button class="back" onclick="aiBack()">‹ Back</button><div class="loading">Sorry, '+esc(e.message||e)+'</div>'}
 function getPos(){
@@ -2056,8 +2084,8 @@ function aiCopies(p){
 function aiCopyIn(p,tripId){return aiCopies(p).find(function(x){return String(x.trip||'')===String(tripId||'')})}
 function aiAddBtn(i){var c=aiCopies(aiResults[i]).length;return '<button class="add'+(c?' saved':'')+'" id="aiAdd'+i+'" onclick="aiAdd('+i+')">'+(c?'Saved ✓':'+ Add')+'</button>'}
 function aiMark(i){
-  var c=aiCopies(aiResults[i]).length,b=$('aiAdd'+i);
-  if(b){b.disabled=false;b.className='add'+(c?' saved':'');b.textContent=c?'Saved ✓':'+ Add'}
+  var c=aiCopies(aiResults[i]).length;
+  ['aiAdd'+i,'aiAddC'+i].forEach(function(id){var b=$(id);if(b){b.disabled=false;b.className='add'+(c?' saved':'');b.textContent=c?'Saved ✓':'+ Add'}});
   var d=$('dtAdd');if(d&&d.dataset.i==String(i)){d.className='btn '+(c?'soft':'blue');d.textContent=c?'✓ Saved — add to another trip or remove':'+ Add to map or trip'}
 }
 // + Add → pick a trip (or just the map). Already saved → the same list shows where it is, with Remove.
