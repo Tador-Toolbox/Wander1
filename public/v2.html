@@ -1304,10 +1304,10 @@ async function findMichelin(city,smart){
       if(x.bcbm)src.push('Boa Cama Boa Mesa');
       if(x.fifty)src.push('50 Best Discovery');
       if(x.fav)src.push('🔥 Local favourite');
-      var bits=(x.smart?'🧠 '+x.smart+(x.reason?' · '+x.reason:'')+' · ':'')+(x.sources>=2?'✨ Recommended by '+x.sources+' sources · ':'')+src.join(' · ');
+      var bits=[x.smart?'🧠 '+x.smart+(x.reason?' · '+x.reason:''):'',x.sources>=2?'✨ Recommended by '+x.sources+' sources':''].concat(src).filter(Boolean).join(' · ');
       if(x.tf&&x.tf.topRank)src.push('TheFork Top 100 #'+x.tf.topRank);
       var info=[x.rating?'Google ★'+x.rating+(x.reviews?' ('+Number(x.reviews).toLocaleString('en')+')':''):'',x.tf&&x.tf.rating?'TheFork '+x.tf.rating+(x.tf.reviews?' ('+Number(x.tf.reviews).toLocaleString('en')+')':''):'',(x.distM<1000?x.distM+' m':(x.distM/1000).toFixed(1)+' km'),x.cuisine,x.price].filter(Boolean).join(' · ');
-      return {name:x.name,why:bits+(info?' · '+info:''),address:x.address||'',lat:x.lat,lng:x.lng,placeId:x.placeId||'',photo:x.photo||'',ev:x.url?{web:x.url}:null,
+      return {name:x.name,why:[bits,info].filter(Boolean).join(' · '),address:x.address||'',lat:x.lat,lng:x.lng,placeId:x.placeId||'',photo:x.photo||'',ev:x.url?{web:x.url}:null,
         pin:x.michelin?(x.rank>=1?'#C99700':x.rank>0?'#C2551A':'#5B6B82'):x.bcbm?'#1E7A45':x.fifty?'#5B3FC4':x.tfTop&&!x.fav?'#0E8A6A':'#1F5FD6'};
     });
     aiShowResults(smart?'🧠 Smart AI · top '+r.total+' '+(q?q+' ':'')+(r.near?'near you':'in '+city):(q?q.charAt(0).toUpperCase()+q.slice(1)+' ':'Restaurants ')+(r.near?'near you':'in '+city)+' · '+r.total+' places',items);

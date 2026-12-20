@@ -641,6 +641,17 @@ router.post('/michelin', auth, async (req, res) => {
       const w = q.toLowerCase();
       list = list.filter(r => r.hit || String((r.cuisine || '') + ' ' + r.name).toLowerCase().includes(w));
     }
+    // places that came only from TheFork: find them on Google for photo, Google rating and details
+    const needG = list.filter(r => !r.placeId).slice(0, 25);
+    await Promise.all(needG.map(async r => {
+      try {
+        const d = await (await fetch(`https://maps.googleapis.com/maps/api/place/textsearch/json?query=${encodeURIComponent(r.name)}&location=${r.lat},${r.lng}&radius=300&key=${key}`)).json();
+        const h = (d.results || []).find(x => x.geometry && rs.km(r, x.geometry.location) < 0.15);
+        if (h) Object.assign(r, { placeId: h.place_id, rating: r.rating || h.rating || null, reviews: r.reviews || h.user_ratings_total || 0, address: r.address || h.formatted_address || '' });
+        if (h && (h.rating || 0) >= 4.5 && (h.user_ratings_total || 0) >= 300) r.fav = true;
+      } catch (e) { /* keep TheFork data */ }
+    }));
+    list.forEach(r => { r.sources = (r.michelin ? 1 : 0) + (r.bcbm ? 1 : 0) + (r.fifty ? 1 : 0) + (r.fav ? 1 : 0) + (r.tfTop ? 1 : 0); });
     if (req.body.smart) { // 🧠 Smart AI: one 0–100 score from every source, best 10 first
       const shrink = (v, n) => { const w = Math.min(1, Math.log10((n || 0) + 1) / 3); return 70 + (v - 70) * w; };
       const clamp = v => Math.max(0, Math.min(100, v));
