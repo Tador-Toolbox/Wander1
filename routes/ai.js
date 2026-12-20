@@ -653,6 +653,7 @@ router.post('/michelin', auth, async (req, res) => {
       } catch (e) { /* keep TheFork data */ }
     }));
     list.forEach(r => { r.sources = (r.michelin ? 1 : 0) + (r.bcbm ? 1 : 0) + (r.fifty ? 1 : 0) + (r.fav ? 1 : 0) + (r.tfTop ? 1 : 0); });
+    if (req.body.min2) list = list.filter(r => r.sources >= 2);   // ✨ only places recommended by 2+ sources
     if (req.body.smart) { // 🧠 Smart AI: one 0–100 score from every source, best 10 first
       const shrink = (v, n) => { const w = Math.min(1, Math.log10((n || 0) + 1) / 3); return 70 + (v - 70) * w; };
       const clamp = v => Math.max(0, Math.min(100, v));
