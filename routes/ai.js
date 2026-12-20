@@ -642,7 +642,8 @@ router.post('/michelin', auth, async (req, res) => {
       list = list.filter(r => r.hit || String((r.cuisine || '') + ' ' + r.name).toLowerCase().includes(w));
     }
     // places that came only from TheFork: find them on Google for photo, Google rating and details
-    const needG = list.filter(r => !r.placeId).slice(0, 25);
+    list.sort((a, b) => a.distM - b.distM);
+    const needG = list.slice(0, 40).filter(r => !r.placeId);   // the 40 nearest are what we show
     await Promise.all(needG.map(async r => {
       try {
         const d = await (await fetch(`https://maps.googleapis.com/maps/api/place/textsearch/json?query=${encodeURIComponent(r.name)}&location=${r.lat},${r.lng}&radius=300&key=${key}`)).json();
