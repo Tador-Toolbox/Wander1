@@ -613,12 +613,12 @@ router.post('/michelin', auth, async (req, res) => {
     const townName = String(req.body.town || city || '').split(',')[0].trim();
     const [bc, gf, ff] = await Promise.all([
       rs.bcbmAround(lat, lng, near ? 3 : 12, key).catch(e => { console.log('[ai/michelin] bcbm', e.message); return []; }),
-      (q ? rs.googleSearch(q, lat, lng, near ? 2500 : 6000, key) : rs.googleFavourites(lat, lng, near ? 1500 : 4000, key)).catch(e => { console.log('[ai/michelin] google', e.message); return []; }),
+      (/^kids?$/i.test(q) ? rs.kidsSearch(lat, lng, near ? 3000 : 8000, key) : q ? rs.googleSearch(q, lat, lng, near ? 2500 : 6000, key) : rs.googleFavourites(lat, lng, near ? 1500 : 4000, key)).catch(e => { console.log('[ai/michelin] google', e.message); return []; }),
       townName ? require('../services/fifty').town(townName, key).catch(e => { console.log('[ai/michelin] fifty', e.message); return []; }) : []
     ]);
     const same = (a, b) => (a.placeId && b.placeId && a.placeId === b.placeId) ||
       (String(a.name).toLowerCase().slice(0, 8) === String(b.name).toLowerCase().slice(0, 8) && rs.km(a, b) < 0.06);
-    const add = (x, flag) => { const hit = list.find(y => same(y, x)); if (hit) { hit[flag] = true; if (!hit.rating && x.rating) { hit.rating = x.rating; hit.reviews = x.reviews; } } else list.push({ ...x, rank: -1, [flag]: true }); };
+    const add = (x, flag) => { const hit = list.find(y => same(y, x)); if (hit) { hit[flag] = true; ['kidsMenu', 'kidsOk', 'kidsGuess'].forEach(k => { if (x[k]) hit[k] = x[k]; }); if (!hit.rating && x.rating) { hit.rating = x.rating; hit.reviews = x.reviews; } } else list.push({ ...x, rank: -1, [flag]: true }); };
     bc.forEach(x => add(x, 'bcbm'));
     // TheFork (imported): its rating on every matching place, and its best places as an extra source
     const tf = await rs.theforkAround(lat, lng, near ? 3 : 12).catch(() => []);

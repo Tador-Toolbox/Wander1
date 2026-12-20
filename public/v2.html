@@ -1282,7 +1282,7 @@ function michelinForm(){
   michQv='';
   openSheet('<div class="grab"></div><h2>Find a restaurant</h2><div class="sub">Top restaurants, nearest first: MICHELIN, local guides and Google favourites.</div>'+
     '<label class="lbl">What do you feel like? (optional)<input class="field" id="michQ" oninput="michQv=this.value" placeholder="e.g. ramen, vegan, seafood, brunch"></label>'+
-    '<div class="chips" style="display:flex;gap:6px;flex-wrap:wrap">'+['Seafood','Japanese','Vegan','Brunch','Pizza','Steak','Local food'].map(function(c){return '<button class="chip" style="height:32px;padding:0 12px;border-radius:99px;border:1.5px solid var(--line);background:#fff;font-weight:700;font-size:13px" onclick="$(\'michQ\').value=michQv=\''+c+'\'">'+c+'</button>'}).join('')+'</div>'+
+    '<div class="chips" style="display:flex;gap:6px;flex-wrap:wrap">'+['Kids','Seafood','Japanese','Vegan','Brunch','Pizza','Steak','Local food'].map(function(c){return '<button class="chip" style="height:32px;padding:0 12px;border-radius:99px;border:1.5px solid var(--line);background:#fff;font-weight:700;font-size:13px" onclick="$(\'michQ\').value=michQv=\''+c+'\'">'+c+'</button>'}).join('')+'</div>'+
     '<button class="btn blue" onclick="closeSheet();findMichelin(\'\',true)" style="background:linear-gradient(90deg,#5B3FC4,#1F5FD6)">🧠 Smart AI — 10 best picks near me</button>'+
     '<div class="sub" style="font-size:12.5px;margin-top:-6px">Combines every rating (MICHELIN, 50 Best, TheFork, Google…) into one score.</div>'+
     '<button class="btn soft" onclick="closeSheet();findMichelin(\'\')">📍 All near me, nearest first</button>'+
@@ -1307,6 +1307,7 @@ async function findMichelin(city,smart){
       if(x.fav)src.push('🔥 Local favourite');
       var bits=[x.smart?'🧠 Smart score '+x.smart+'/100'+(x.reason?' · '+x.reason:''):'',x.sources>=2?'✨ Recommended by '+x.sources+' sources':''].concat(src).filter(Boolean).join(' · ');
       if(x.tf&&x.tf.topRank)src.push('TheFork Top 100 #'+x.tf.topRank);
+      if(x.kidsMenu||x.kidsOk)src.unshift(x.kidsMenu?'👶 Kids menu':x.kidsGuess?'👶 Family friendly (from search)':'👶 Good for kids');
       var info=[x.rating?'Google ★'+x.rating+(x.reviews?' ('+Number(x.reviews).toLocaleString('en')+')':''):'',x.tf&&x.tf.rating?'TheFork '+x.tf.rating+(x.tf.reviews?' ('+Number(x.tf.reviews).toLocaleString('en')+')':''):'',(x.distM<1000?x.distM+' m':(x.distM/1000).toFixed(1)+' km'),x.cuisine,x.price].filter(Boolean).join(' · ');
       return {name:x.name,why:[bits,info].filter(Boolean).join(' · '),address:x.address||'',lat:x.lat,lng:x.lng,placeId:x.placeId||'',photo:x.photo||'',ev:x.url?{web:x.url}:null,
         pin:x.michelin?(x.rank>=1?'#C99700':x.rank>0?'#C2551A':'#5B6B82'):x.bcbm?'#1E7A45':x.fifty?'#5B3FC4':x.tfTop&&!x.fav?'#0E8A6A':'#1F5FD6'};

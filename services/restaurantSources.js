@@ -98,4 +98,32 @@ async function theforkAround(lat, lng, maxKm) {
   return out;
 }
 
-module.exports = { bcbmAround, googleFavourites, googleSearch, theforkAround, km };
+/** Kids: Google Places (New) knows "good for children" and "menu for children" — falls back to a plain text search */
+async function kidsSearch(lat, lng, radiusM, key) {
+  const out = [];
+  try {
+    const r = await fetch('https://places.googleapis.com/v1/places:searchText', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': key,
+        'X-Goog-FieldMask': 'places.id,places.displayName,places.location,places.formattedAddress,places.rating,places.userRatingCount,places.goodForChildren,places.menuForChildren,places.priceLevel,places.businessStatus' },
+      body: JSON.stringify({ textQuery: 'family friendly restaurant kids menu', includedType: 'restaurant', maxResultCount: 20,
+        locationBias: { circle: { center: { latitude: lat, longitude: lng }, radius: Math.min(radiusM, 50000) } } })
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error('Places New ' + r.status + ' ' + ((d.error && d.error.message) || '').slice(0, 100));
+    (d.places || []).forEach(p => {
+      if (p.businessStatus === 'CLOSED_PERMANENTLY' || CHAINS.test(p.displayName && p.displayName.text || '')) return;
+      if (!(p.goodForChildren || p.menuForChildren)) return;           // only places Google says are good for kids
+      if ((p.rating || 0) < 4.2 || (p.userRatingCount || 0) < 50) return;
+      out.push({ name: p.displayName.text, placeId: p.id, lat: p.location.latitude, lng: p.location.longitude, address: p.formattedAddress || '',
+        rating: p.rating, reviews: p.userRatingCount, kidsMenu: !!p.menuForChildren, kidsOk: !!p.goodForChildren });
+    });
+    console.log(`[restaurants] kids (Places New): ${(d.places || []).length} found, ${out.length} good for kids`);
+  } catch (e) {
+    console.log('[restaurants] kids fallback:', e.message);
+    (await googleSearch('family friendly kids menu', lat, lng, radiusM, key)).forEach(x => out.push({ ...x, kidsOk: true, kidsGuess: true }));
+  }
+  return out;
+}
+
+module.exports = { bcbmAround, googleFavourites, googleSearch, kidsSearch, theforkAround, km };
