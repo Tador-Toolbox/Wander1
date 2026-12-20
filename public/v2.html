@@ -106,6 +106,7 @@ select.field{appearance:none;-webkit-appearance:none;background:#fff url("data:i
 #aiRes{padding:0 16px 24px;display:flex;flex-direction:column;gap:12px}
 .back{display:flex;align-items:center;gap:6px;font-weight:700;color:var(--blue);font-size:15px;padding:4px 0;align-self:flex-start}
 .sug{display:flex;align-items:center;gap:12px;padding:12px;border-radius:16px;background:#fff;box-shadow:0 1px 6px rgba(18,32,58,.08)}
+.rk{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;border-radius:11px;color:#fff;font-size:12.5px;font-weight:800;margin-right:7px;vertical-align:2px}
 .lmSw{display:flex;background:#E6EAF0;border-radius:12px;padding:3px;gap:3px;margin:4px 0 2px}.lmSw button{flex:1;height:36px;border-radius:9px;font-weight:700;font-size:14px;color:var(--muted)}.lmSw button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(18,32,58,.12)}
 #resMap{display:none;height:58vh;border-radius:16px;overflow:hidden}.mapMode #resMap{display:block}.mapMode .sug,.mapMode #aiMoreBtn,.mapMode .resH3{display:none}
 #resCard:empty{display:none}#resCard{display:none}.mapMode #resCard{display:flex}
@@ -1304,7 +1305,7 @@ async function findMichelin(city,smart){
       if(x.bcbm)src.push('Boa Cama Boa Mesa');
       if(x.fifty)src.push('50 Best Discovery');
       if(x.fav)src.push('🔥 Local favourite');
-      var bits=[x.smart?'🧠 '+x.smart+(x.reason?' · '+x.reason:''):'',x.sources>=2?'✨ Recommended by '+x.sources+' sources':''].concat(src).filter(Boolean).join(' · ');
+      var bits=[x.smart?'🧠 Smart score '+x.smart+'/100'+(x.reason?' · '+x.reason:''):'',x.sources>=2?'✨ Recommended by '+x.sources+' sources':''].concat(src).filter(Boolean).join(' · ');
       if(x.tf&&x.tf.topRank)src.push('TheFork Top 100 #'+x.tf.topRank);
       var info=[x.rating?'Google ★'+x.rating+(x.reviews?' ('+Number(x.reviews).toLocaleString('en')+')':''):'',x.tf&&x.tf.rating?'TheFork '+x.tf.rating+(x.tf.reviews?' ('+Number(x.tf.reviews).toLocaleString('en')+')':''):'',(x.distM<1000?x.distM+' m':(x.distM/1000).toFixed(1)+' km'),x.cuisine,x.price].filter(Boolean).join(' · ');
       return {name:x.name,why:[bits,info].filter(Boolean).join(' · '),address:x.address||'',lat:x.lat,lng:x.lng,placeId:x.placeId||'',photo:x.photo||'',ev:x.url?{web:x.url}:null,
@@ -1501,7 +1502,7 @@ function drawShopping(){
       var i=aiResults.push({name:p.name,why:why,address:p.address,lat:p.lat,lng:p.lng,placeId:p.placeId})-1;
       var cls=p.kind==='market'?(p.openToday?' ok':p.openDays?' no':''):'';
       h+='<div class="sug"><button class="thumb" aria-label="Open '+esc(p.name)+'" onclick="aiShow('+i+')" id="aiTh'+i+'"></button>'+
-        '<button class="t" onclick="aiShow('+i+')"><b>'+esc(p.name)+'</b><small class="shopWhy'+cls+'">'+esc(why)+'</small></button>'+
+        '<button class="t" onclick="aiShow('+i+')"><b>'+(p.lat!=null?'<span class="rk" style="background:'+(p.pin||'#1F5FD6')+'">'+(i+1)+'</span>':'')+esc(p.name)+'</b><small class="shopWhy'+cls+'">'+esc(why)+'</small></button>'+
         aiAddBtn(i)+'</div>';
     });
   };
@@ -1670,7 +1671,7 @@ function aiShowResults(title,items,append){
   if(!items.length)h+='<div class="loading">'+(tn?'No venue picks right now.':'Nothing found right now. Try again later.')+'</div>';
   items.forEach(function(p,i){
     h+='<div class="sug"><button class="thumb" aria-label="Open '+esc(p.name)+'" onclick="aiShow('+i+')" id="aiTh'+i+'"'+(p.photo?' style="background-image:url(\''+esc(p.photo)+'\')"':'')+'></button>'+
-      '<button class="t" onclick="aiShow('+i+')"><b>'+esc(p.name)+'</b><small>'+esc(p.why||p.address||'')+'</small>'+(p.ev&&p.ev.maybe?'<span class="ppl" style="background:#FFF4E5;color:#8A4B0F;margin-right:6px">May turn into a party</span>':'')+(p.ev&&p.ev.match?'<span class="match">'+p.ev.match+'% match</span>'+(p.ev.people?'<span class="ppl">~'+p.ev.people+' people</span>':''):'')+'</button>'+
+      '<button class="t" onclick="aiShow('+i+')"><b>'+(p.lat!=null?'<span class="rk" style="background:'+(p.pin||'#1F5FD6')+'">'+(i+1)+'</span>':'')+esc(p.name)+'</b><small>'+esc(p.why||p.address||'')+'</small>'+(p.ev&&p.ev.maybe?'<span class="ppl" style="background:#FFF4E5;color:#8A4B0F;margin-right:6px">May turn into a party</span>':'')+(p.ev&&p.ev.match?'<span class="match">'+p.ev.match+'% match</span>'+(p.ev.people?'<span class="ppl">~'+p.ev.people+' people</span>':''):'')+'</button>'+
       aiAddBtn(i)+'</div>';
   });
   if(items.length)h+='<button class="btn soft" id="aiMoreBtn" style="width:100%;margin-top:4px" onclick="aiMore()">Find more places</button>';
@@ -1697,7 +1698,7 @@ function listMap(on){
       var c=p.pin||'#1F5FD6';
       var svg='<svg xmlns="http://www.w3.org/2000/svg" width="34" height="42" viewBox="0 0 34 42"><path d="M17 41S2 25 2 16a15 15 0 0 1 30 0c0 9-15 25-15 25Z" fill="'+c+'" stroke="#fff" stroke-width="2.5"/><text x="17" y="21" text-anchor="middle" font-family="Arial" font-weight="700" font-size="13" fill="#fff">'+(i+1)+'</text></svg>';
       var m=new google.maps.Marker({map:resMapObj,position:{lat:p.lat,lng:p.lng},title:p.name,icon:{url:'data:image/svg+xml;charset=UTF-8,'+encodeURIComponent(svg),scaledSize:new google.maps.Size(34,42),anchor:new google.maps.Point(17,41)},zIndex:100-i});
-      m.addListener('click',function(){resCard(i)});b.extend(m.getPosition());n++;return m;
+      m.addListener('click',function(){resCard(i);aiShow(i)});b.extend(m.getPosition());n++;return m;
     });
     if(myPos){new google.maps.Marker({map:resMapObj,position:myPos,icon:{path:google.maps.SymbolPath.CIRCLE,scale:7,fillColor:'#1F5FD6',fillOpacity:1,strokeColor:'#fff',strokeWeight:3},zIndex:999});b.extend(myPos)}
     if(n>1||myPos)resMapObj.fitBounds(b,40);else if(n===1)resMapObj.setCenter(b.getCenter());
