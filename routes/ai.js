@@ -2134,9 +2134,24 @@ ${hasGps ? '- Respond ONLY with a JSON array of exactly 3 strings. No markdown.'
       })
     });
     const data = await r.json();
-    const raw = (data.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
+    let raw = (data.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
     if (!raw) console.log('[photo-scan] empty AI reply', JSON.stringify(data).slice(0, 300));
-    const dbg = [`AI HTTP ${r.status}${data.error ? ' ' + String(data.error.message || '').slice(0, 120) : ''}${!raw && !data.error ? ' empty (' + (data.candidates?.[0]?.finishReason || data.promptFeedback?.blockReason || '?') + ')' : ''}`];
+    let viaClaude = '';
+    if (!raw && process.env.ANTHROPIC_API_KEY) { // Gemini down / out of credit → Claude reads the photo instead
+      try {
+        const cr = await fetch('https://api.anthropic.com/v1/messages', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
+          body: JSON.stringify({ model: 'claude-haiku-4-5-20251001', max_tokens: 1200,
+            messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: mimeType || 'image/jpeg', data: imageBase64 } }, { type: 'text', text: prompt + '\nReply with the JSON array only.' }] }] })
+        });
+        const cd = await cr.json();
+        raw = (cd.content || []).map(c => c.text || '').join('');
+        viaClaude = cr.ok ? ' → Claude read it instead' : ` → Claude HTTP ${cr.status} ${String(cd.error && cd.error.message || '').slice(0, 80)}`;
+        console.log('[photo-scan] Claude fallback', cr.status, raw.slice(0, 200));
+      } catch (e) { viaClaude = ' → Claude error ' + e.message; }
+    }
+    const dbg = [`AI HTTP ${r.status}${data.error ? ' ' + String(data.error.message || '').slice(0, 120) : ''}${!raw && !data.error ? ' empty (' + (data.candidates?.[0]?.finishReason || data.promptFeedback?.blockReason || '?') + ')' : ''}${viaClaude}`];
     let names = [];
     try { names = JSON.parse(raw); } catch { try { names = JSON.parse((raw.match(/\[[\s\S]*\]/) || ['[]'])[0]); } catch {} }
     if (!Array.isArray(names) && Array.isArray(names?.places)) names = names.places;
