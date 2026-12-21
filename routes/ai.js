@@ -2136,6 +2136,7 @@ ${hasGps ? '- Respond ONLY with a JSON array of exactly 3 strings. No markdown.'
     const data = await r.json();
     const raw = (data.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
     if (!raw) console.log('[photo-scan] empty AI reply', JSON.stringify(data).slice(0, 300));
+    const dbg = [`AI HTTP ${r.status}${data.error ? ' ' + String(data.error.message || '').slice(0, 120) : ''}${!raw && !data.error ? ' empty (' + (data.candidates?.[0]?.finishReason || data.promptFeedback?.blockReason || '?') + ')' : ''}`];
     let names = [];
     try { names = JSON.parse(raw); } catch { try { names = JSON.parse((raw.match(/\[[\s\S]*\]/) || ['[]'])[0]); } catch {} }
     if (!Array.isArray(names) && Array.isArray(names?.places)) names = names.places;
@@ -2151,15 +2152,17 @@ ${hasGps ? '- Respond ONLY with a JSON array of exactly 3 strings. No markdown.'
     const closed = await vp.closedList(city || names[0]?.city || '');
     const checks = await Promise.all(names.map(n => vp.verifyNear(hasGps ? { name: n.name, lat, lng, closed } : { name: n.name, city: n.city, address: n.address, closed }).catch(e => ({ ok: false, reason: e.message }))));
     const places = [], ideas = [];
+    dbg.push(names.length ? 'AI read: ' + names.map(n => n.name + (n.city ? ' (' + n.city + ')' : '')).join(', ') : 'AI read no place name');
     checks.forEach((v, i) => {
       console.log('[photo-scan]', names[i].name, v.ok ? `✅ ${v.place.name} (${v.place.distM}m)` : `❌ ${v.reason}`);
+      if (!v.ok) dbg.push(`${names[i].name}: ${v.reason}`);
       if (v.ok) { if (!places.some(p => p.placeId === v.place.placeId)) places.push(v.place); }
       else if (!/closed/i.test(v.reason)) ideas.push(hasGps ? names[i].name : { name: names[i].name, city: names[i].city || '', address: names[i].address || '' });
     });
-    res.json({ places, ideas, address });
+    res.json({ places, ideas, address, debug: dbg.join(' · ') });
   } catch (err) {
     console.error('[photo-scan] ❌', err.message);
-    res.status(500).json({ error: 'AI scan failed', places: [], ideas: [] });
+    res.status(500).json({ error: 'AI scan failed', places: [], ideas: [], debug: 'error: ' + err.message });
   }
 });
 

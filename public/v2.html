@@ -613,10 +613,10 @@ async function fromPhoto(file){
     var b64=await shrinkPhoto(file);
     var body={imageBase64:b64,mimeType:'image/jpeg',nearby:near.map(function(p){return p.name})};
     if(pos){body.lat=pos.lat;body.lng=pos.lng}
-    var r=await api('/ai/photo-scan',{method:'POST',body:body}).catch(function(){return {places:[],ideas:[]}});
+    var r=await api('/ai/photo-scan',{method:'POST',body:body}).catch(function(e){return {places:[],ideas:[],debug:'request failed: '+(e&&e.message||'')}});
     if(noGps&&!(r.places||[]).length&&(r.ideas||[]).length){scanIdeas=r.ideas;return ideaSearch(0)}
     if(noGps&&!(r.places||[]).length){
-      openSheet(ph+'<h2>Couldn\'t recognise this place</h2><p class="sub" style="font-size:15px;line-height:1.5">The photo has no location and the AI couldn\'t find a matching place.<br><br>Try <b>Search</b>, or on iPhone turn on <b>Location</b> under <b>Options</b> when picking the photo.</p><button class="btn soft" onclick="startAdd()">Back</button>');
+      openSheet(ph+'<h2>Couldn\'t recognise this place</h2><p class="sub" style="font-size:15px;line-height:1.5">The photo has no location and the AI couldn\'t find a matching place.<br><br>Try <b>Search</b>, or on iPhone turn on <b>Location</b> under <b>Options</b> when picking the photo.</p><button class="btn soft" onclick="startAdd()">Back</button>'+(r.debug?'<div class="sub" style="font-size:11px;margin-top:12px;opacity:.7">Details: '+esc(r.debug)+'</div>':''));
       return;
     }
     if(noGps){map.panTo({lat:r.places[0].lat,lng:r.places[0].lng});map.setZoom(16)}
