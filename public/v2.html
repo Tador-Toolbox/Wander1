@@ -1288,9 +1288,9 @@ function michelinForm(){
     '<div class="chips" style="display:flex;gap:6px;flex-wrap:wrap">'+['Kids','Seafood','Japanese','Vegan','Brunch','Pizza','Steak','Local food'].map(function(c){return '<button class="chip" style="height:32px;padding:0 12px;border-radius:99px;border:1.5px solid var(--line);background:#fff;font-weight:700;font-size:13px" onclick="$(\'michQ\').value=michQv=\''+c+'\'">'+c+'</button>'}).join('')+'</div>'+
     '<div class="lbl">Price<div class="mixPre" id="michPrice">'+[1,2,3,4].map(function(n){return '<button data-n="'+n+'" onclick="this.classList.toggle(\'on\');michPrices=[].slice.call(document.querySelectorAll(\'#michPrice .on\')).map(function(b){return +b.dataset.n})">'+'€€€€'.slice(0,n)+'</button>'}).join('')+'</div></div>'+
     '<div class="lbl">When<div class="mixPre" id="michOpen">'+[['','Any time'],['now','Open now'],['tonight','Open tonight']].map(function(o,k){return '<button data-v="'+o[0]+'" class="'+(k?'':'on')+'" onclick="document.querySelectorAll(\'#michOpen button\').forEach(function(b){b.className=\'\'});this.className=\'on\';michOpen=this.dataset.v">'+o[1]+'</button>'}).join('')+'</div></div>'+
-    '<button class="btn blue" onclick="closeSheet();findMichelin(\'\',true)" style="background:linear-gradient(90deg,#5B3FC4,#1F5FD6)">🧠 Smart AI — 10 best picks near me</button>'+
-    '<div class="sub" style="font-size:12.5px;margin-top:-6px">Combines every rating (MICHELIN, 50 Best, TheFork, Google…) into one score.</div>'+
-    '<button class="btn soft" onclick="closeSheet();findMichelin(\'\',false,true)">✨ Only places 2+ sources recommend</button>'+
+    '<button class="btn blue" onclick="var c=($(\'michCity\')||{}).value;closeSheet();findMichelin((c||\'\').trim(),true)" style="background:linear-gradient(90deg,#5B3FC4,#1F5FD6)">🧠 Smart AI — 10 best picks</button>'+
+    '<div class="sub" style="font-size:12.5px;margin-top:-6px">Combines every rating (MICHELIN, 50 Best, TheFork, Google…) into one score. Near you, or in the city you type below.</div>'+
+    '<button class="btn soft" onclick="var c=($(\'michCity\')||{}).value;closeSheet();findMichelin((c||\'\').trim(),false,true)">✨ Only places 2+ sources recommend</button>'+
     '<button class="btn soft" onclick="closeSheet();findMichelin(\'\')">📍 All near me, nearest first</button>'+
     '<div class="sub" style="text-align:center">or</div>'+
     '<label class="lbl">City<input class="field" id="michCity" placeholder="e.g. Athens, Paris, Tokyo"></label>'+
