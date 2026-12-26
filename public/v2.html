@@ -194,19 +194,26 @@ select.field{appearance:none;-webkit-appearance:none;background:#fff url("data:i
 .pinNum{background:#12203A;padding:2px 7px;border-radius:999px}
 .pace3{grid-template-columns:1fr 1fr}.pace3 button{height:auto;padding:8px 4px;flex-direction:column;gap:1px;color:var(--ink)}.pace3 button small{font-size:12px;font-weight:600;color:var(--muted)}
 .pace3 button.on{border-color:var(--ink);background:var(--ink);color:#fff}.pace3 button.on small{color:#C9D1DD}
-.mix{display:flex;flex-direction:column;gap:12px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px}
-.mixBar{display:flex;height:34px;border-radius:10px;overflow:hidden;background:var(--soft)}
-.mixBar span{display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:800;min-width:0;overflow:hidden;white-space:nowrap;transition:flex-grow .25s ease}
-.mixSum{font-size:13.5px;line-height:1.45;color:var(--ink)}.mixSum b{font-weight:800}
-.mixPre{display:flex;gap:6px;flex-wrap:wrap}.mixPre button{height:32px;padding:0 12px;border-radius:99px;border:1.5px solid var(--line);background:#fff;font-size:13px;font-weight:700}
+.mix{display:flex;flex-direction:column;gap:12px;background:linear-gradient(180deg,#FBFAFF,#fff 140px);border:1px solid var(--line);border-radius:20px;padding:14px}
+.mixTop{display:flex;align-items:center;gap:14px}
+.mixDonut{position:relative;width:118px;height:118px;flex:none}.mixDonut svg{width:100%;height:100%;transform:rotate(-90deg)}
+.mixDonut circle{fill:none;stroke-width:16;transition:stroke-dasharray .35s ease,stroke-dashoffset .35s ease}
+.mixDonut .mid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05}
+.mixDonut .mid b{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}.mixDonut .mid small{font-size:11.5px;color:var(--muted);font-weight:700}
+.mixSum{display:flex;flex-wrap:wrap;gap:6px;flex:1}.mixSum .chip{display:inline-flex;align-items:center;gap:5px;padding:5px 9px;border-radius:999px;font-size:12.5px;font-weight:800;color:var(--c);background:var(--bg)}
+.mixSum .lead{width:100%;font-size:12.5px;font-weight:700;color:var(--muted)}
+.mixPre{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.mixPre::-webkit-scrollbar{display:none}
+.mixPre button{flex:none;height:34px;padding:0 13px;border-radius:99px;border:1.5px solid var(--line);background:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;gap:5px}
 .mixPre button.on{border-color:var(--ink);background:var(--ink);color:#fff}
-.mixRow{display:grid;grid-template-columns:28px 1fr 46px;grid-template-rows:auto auto;column-gap:10px;align-items:center}
-.mixRow .ico{grid-row:1/3;width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px}
-.mixRow b{font-size:14px}.mixRow small{grid-column:2;font-size:12px;color:var(--muted);font-weight:600}
-.mixRow output{grid-row:1/3;grid-column:3;text-align:right;font-weight:800;font-size:15px;font-variant-numeric:tabular-nums}
-.mixRow input[type=range]{grid-column:2;width:100%;height:28px;margin:0;accent-color:var(--c)}
-.mixRow.zero b,.mixRow.zero output{color:#9AA3B2}
-@media (prefers-reduced-motion:reduce){.mixBar span{transition:none}}
+.mixRow{display:grid;grid-template-columns:42px 1fr auto;column-gap:12px;row-gap:6px;align-items:center;padding:10px 12px;border-radius:16px;background:var(--bg);transition:background .2s,opacity .2s}
+.mixRow .ico{grid-row:1/3;width:42px;height:42px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:21px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.mixRow .nm{display:flex;flex-direction:column;min-width:0}.mixRow .nm b{font-size:14.5px}.mixRow .nm small{font-size:11.5px;color:var(--muted);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mixRow output{text-align:right;line-height:1}.mixRow output b{display:block;font-weight:800;font-size:20px;color:var(--c);font-variant-numeric:tabular-nums}.mixRow output small{font-size:11px;font-weight:700;color:var(--muted)}
+.mixRow input[type=range]{grid-column:2/4;-webkit-appearance:none;appearance:none;width:100%;height:10px;margin:2px 0;border-radius:99px;background:linear-gradient(90deg,var(--c) var(--v,0%),rgba(0,0,0,.08) var(--v,0%));outline:none}
+.mixRow input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:#fff;border:4px solid var(--c);box-shadow:0 2px 6px rgba(0,0,0,.2);cursor:pointer}
+.mixRow input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#fff;border:4px solid var(--c);box-shadow:0 2px 6px rgba(0,0,0,.2);cursor:pointer}
+.mixRow.zero{background:#F6F7F9;opacity:.7}.mixRow.zero .ico{filter:grayscale(1)}.mixRow.zero output b{color:#9AA3B2}
+@media (prefers-reduced-motion:reduce){.mixDonut circle{transition:none}}
 .wxChip{display:inline-flex;align-items:center;gap:6px;margin-top:6px;background:var(--soft);border-radius:999px;padding:4px 10px;font-size:13.5px;font-weight:700}.wxChip span{font-weight:600;font-size:11.5px;color:#8A5A00;background:#FFF1D6;border-radius:999px;padding:1px 6px}
 .bRow{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.bRow.off{opacity:.55}
 .bImg{flex:none;width:56px;height:56px;border-radius:12px;background:#DDE3EA center/cover no-repeat}
@@ -1991,13 +1998,14 @@ var MIX_CATS=[
   {k:'night',n:'Nightlife',d:'Bars and real parties, after 22:00',ico:'🌙',c:'#5B3FC4',bg:'#F3F1FB',one:'night out',many:'nights out'},
   {k:'shop',n:'Shopping',d:'Markets on their open days, malls, streets',ico:'🛍',c:'#9A6400',bg:'#FFF6E0',one:'shopping stop',many:'shopping stops'}];
 var MIX_PRESETS={Balanced:{sights:40,food:25,coffee:10,night:15,shop:10},Foodie:{sights:25,food:45,coffee:20,night:5,shop:5},Culture:{sights:65,food:20,coffee:10,night:0,shop:5},'Party':{sights:20,food:20,coffee:5,night:50,shop:5},Shopping:{sights:25,food:20,coffee:10,night:5,shop:40}};
+var MIX_PICO={Balanced:'⚖️',Foodie:'🍝',Culture:'🏛',Party:'🎉',Shopping:'🛍'};
 var btMix=Object.assign({},MIX_PRESETS.Balanced);
 function mixDraw(){
-  var h='<div class="mixPre" role="group" aria-label="Quick choices">'+Object.keys(MIX_PRESETS).map(function(p){return '<button data-p="'+p+'" onclick="mixPreset(\''+p+'\')">'+p+'</button>'}).join('')+'</div>'+
-    '<div class="mixBar" id="mixBar" aria-hidden="true"></div><div class="mixSum" id="mixSum" aria-live="polite"></div>';
+  var h='<div class="mixPre" role="group" aria-label="Quick choices">'+Object.keys(MIX_PRESETS).map(function(p){return '<button data-p="'+p+'" onclick="mixPreset(\''+p+'\')">'+(MIX_PICO[p]||'')+' '+p+'</button>'}).join('')+'</div>'+
+    '<div class="mixTop"><div class="mixDonut" aria-hidden="true"><svg viewBox="0 0 120 120" id="mixBar"></svg><div class="mid"><b id="mixTot">0</b><small>stops</small><small id="mixDays"></small></div></div><div class="mixSum" id="mixSum" aria-live="polite"></div></div>';
   MIX_CATS.forEach(function(c){
-    h+='<div class="mixRow" id="mr_'+c.k+'" style="--c:'+c.c+'"><span class="ico" style="background:'+c.bg+'">'+c.ico+'</span><b>'+c.n+'</b>'+
-      '<output id="mo_'+c.k+'"></output><input type="range" min="0" max="100" step="5" id="mi_'+c.k+'" aria-label="'+c.n+' share of the trip" oninput="mixSet(\''+c.k+'\',+this.value)"><small>'+c.d+'</small></div>';
+    h+='<div class="mixRow" id="mr_'+c.k+'" style="--c:'+c.c+';--bg:'+c.bg+'"><span class="ico">'+c.ico+'</span><span class="nm"><b>'+c.n+'</b><small>'+c.d+'</small></span>'+
+      '<output id="mo_'+c.k+'"></output><input type="range" min="0" max="100" step="5" id="mi_'+c.k+'" aria-label="'+c.n+' share of the trip" oninput="mixSet(\''+c.k+'\',+this.value)"></div>';
   });
   $('mix').innerHTML=h;mixPaint();
 }
@@ -2014,11 +2022,16 @@ function mixSet(k,v){
   mixPaint(k);
 }
 function mixPaint(skip){
-  MIX_CATS.forEach(function(c){var v=btMix[c.k];if(c.k!==skip)$('mi_'+c.k).value=v;$('mo_'+c.k).textContent=v+'%';$('mr_'+c.k).className='mixRow'+(v?'':' zero')});
-  $('mixBar').innerHTML=MIX_CATS.map(function(c){var v=btMix[c.k];return '<span style="flex-grow:'+v+';background:'+c.c+'" title="'+c.n+' '+v+'%">'+(v>=12?c.ico+' '+v+'%':v>=7?c.ico:'')+'</span>'}).join('');
+  var o=mixCounts(mixDaysN()||3);
+  MIX_CATS.forEach(function(c){var v=btMix[c.k],el=$('mi_'+c.k);if(c.k!==skip)el.value=v;el.style.setProperty('--v',v+'%');
+    $('mo_'+c.k).innerHTML='<b>'+v+'%</b><small>'+(o[c.k]?'≈ '+o[c.k]+' '+(o[c.k]===1?c.one:c.many):'none')+'</small>';$('mr_'+c.k).className='mixRow'+(v?'':' zero')});
+  var C=2*Math.PI*44,acc=0;
+  $('mixBar').innerHTML='<circle cx="60" cy="60" r="44" stroke="#EEF0F4"></circle>'+MIX_CATS.map(function(c){var v=btMix[c.k],len=Math.max(0,C*v/100-(v?2:0)),off=-C*acc/100;acc+=v;
+    return '<circle cx="60" cy="60" r="44" stroke="'+c.c+'" stroke-dasharray="'+len.toFixed(1)+' '+C.toFixed(1)+'" stroke-dashoffset="'+off.toFixed(1)+'"></circle>'}).join('');
   document.querySelectorAll('.mixPre button').forEach(function(b){var p=MIX_PRESETS[b.dataset.p];b.className=MIX_CATS.every(function(c){return p[c.k]===btMix[c.k]})?'on':''});
   mixText();
 }
+function mixDaysN(){return typeof rp!=='undefined'&&rp&&rp.from?Math.round((new Date(rp.to||rp.from)-new Date(rp.from))/864e5)+1:0}
 // Plain-words result: what the plan will contain for these dates and pace
 function mixCounts(nDays){
   var per={relaxed:3,balanced:4}[btPace]||4,total=nDays*per,o={};
@@ -2028,10 +2041,11 @@ function mixCounts(nDays){
 }
 function mixText(){
   var el=$('mixSum');if(!el)return;
-  var n=rp&&rp.from?Math.round((new Date(rp.to||rp.from)-new Date(rp.from))/864e5)+1:0,days=n||3,o=mixCounts(days);
-  var parts=MIX_CATS.filter(function(c){return o[c.k]>0}).map(function(c){return '<b>'+o[c.k]+' '+(o[c.k]===1?c.one:c.many)+'</b>'});
-  var last=parts.length>1?parts.pop():'';
-  el.innerHTML=(n?'For your '+n+(n===1?' day':' days'):'For a 3-day trip')+' that is about '+parts.join(', ')+(last?' and '+last:'')+'.';
+  var n=mixDaysN(),days=n||3,o=mixCounts(days),tot=0;
+  var chips=MIX_CATS.filter(function(c){return o[c.k]>0}).map(function(c){tot+=o[c.k];return '<span class="chip" style="--c:'+c.c+';--bg:'+c.bg+'">'+c.ico+' '+o[c.k]+' '+(o[c.k]===1?c.one:c.many)+'</span>'});
+  el.innerHTML='<span class="lead">'+(n?'Your '+n+(n===1?' day':' days')+' will have about':'A 3-day trip will have about')+'</span>'+chips.join('');
+  if($('mixTot'))$('mixTot').textContent=tot;if($('mixDays'))$('mixDays').textContent=days+(days===1?' day':' days');
+  MIX_CATS.forEach(function(c){var m=$('mo_'+c.k);if(m&&m.querySelector('small'))m.querySelector('small').textContent=o[c.k]?'≈ '+o[c.k]+' '+(o[c.k]===1?c.one:c.many):'none'});
 }
 function buildTripForm(fromTrips){
   var t=new Date(),d=function(x){return new Date(t.getTime()+x*86400000).toISOString().slice(0,10)};
