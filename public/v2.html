@@ -1416,6 +1416,8 @@ function isStay(p){return p&&p.source==='stay'}
 function stayForm(){
   go('vMap');
   openSheet('<div class="grab"></div><h2>Where I\'m staying</h2><div class="sub">Paste the address of your hotel or Airbnb — any language is fine.</div>'+
+    '<button class="btn soft" id="stayGps" onclick="stayHere()">📍 I\'m there now — use my GPS location</button>'+
+    '<div class="sub" style="text-align:center">or</div>'+
     '<label class="lbl">Address<input class="field" id="stayAddr" autocomplete="off" placeholder="Start typing, e.g. Dimitrakopoulou 13"></label>'+
     '<label class="lbl">Name (optional)<input class="field" id="stayName" placeholder="e.g. Airbnb Koukaki"></label>'+
     '<label class="lbl">Trip<select class="field" id="stayTrip" onchange="tripChange(this,\'add\');stayBias()">'+tripOptions(tripFilter||'')+'</select></label>'+
@@ -1448,14 +1450,28 @@ async function stayFind(){
   b.disabled=false;b.textContent='Find on the map';
   stayConfirm(hit.formatted_address,hit.geometry);
 }
-function stayConfirm(addr,geo){
+// Use the phone's GPS (fresh, high accuracy) as the stay location; the address is looked up from the point
+function stayHere(){
+  var b=$('stayGps');if(!navigator.geolocation){$('stayErr').textContent='This device has no location';return}
+  b.disabled=true;b.textContent='Getting your location…';
+  navigator.geolocation.getCurrentPosition(async function(p){
+    var lat=p.coords.latitude,lng=p.coords.longitude,acc=Math.round(p.coords.accuracy||0);myPos={lat:lat,lng:lng};
+    var addr=await new Promise(function(res){try{new google.maps.Geocoder().geocode({location:{lat:lat,lng:lng}},function(r,st){res(st==='OK'&&r&&r[0]?r[0].formatted_address:'')})}catch(e){res('')}});
+    if(!addr)addr=await fetch('https://nominatim.openstreetmap.org/reverse?format=json&zoom=18&accept-language=en&lat='+lat+'&lon='+lng).then(function(r){return r.json()}).then(function(o){return o.display_name||''}).catch(function(){return ''});
+    if(!addr)addr=lat.toFixed(5)+', '+lng.toFixed(5);
+    stayConfirm(addr,{location:new google.maps.LatLng(lat,lng),location_type:acc>80?'APPROXIMATE':'ROOFTOP'},acc);
+  },function(e){b.disabled=false;b.textContent='📍 I\'m there now — use my GPS location';$('stayErr').textContent=e.code===1?'Location is blocked — allow location for this site, or type the address':'Could not get your location — try again or type the address'},{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+}
+function stayConfirm(addr,geo,gpsAcc){
   var loc=geo.location;
   stayPending={name:$('stayName').value.trim()||'Where I\'m staying',location:addr,lat:loc.lat(),lng:loc.lng(),trip:$('stayTrip').value==='__new'?'':$('stayTrip').value,rough:!!geo.location_type&&geo.location_type!=='ROOFTOP'};
   map.panTo(loc);map.setZoom(17);
   if(window._stayPreview)window._stayPreview.setMap(null);
   window._stayPreview=new google.maps.Marker({map:map,position:loc,icon:stayIcon(),zIndex:998});
   openSheet('<div class="grab"></div><div class="eyebrow">Is this the right spot?</div><h2>'+esc(stayPending.name)+'</h2><div class="sub">'+esc(addr)+'</div>'+
-    (stayPending.rough?'<div class="wx far">Approximate location<small>Google found the street but not the exact building. You can still save it.</small></div>':'')+
+    (gpsAcc!=null?'<div class="sub">📍 From your GPS'+(gpsAcc?' (accurate to ~'+gpsAcc+' m)':'')+'. The pin is where you are; the address is the nearest one.</div>':'')+
+    (stayPending.rough&&gpsAcc==null?'<div class="wx far">Approximate location<small>Google found the street but not the exact building. You can still save it.</small></div>':'')+
+    (stayPending.rough&&gpsAcc!=null?'<div class="wx far">GPS isn\'t precise right now<small>Go near a window or outside and try again, or save it anyway.</small></div>':'')+
     '<button class="btn blue" onclick="staySave()">🏠 Save as where I\'m staying</button><button class="btn soft" onclick="stayCancel()">Change the address</button>');
 }
 function stayCancel(){if(window._stayPreview){window._stayPreview.setMap(null);window._stayPreview=null}stayForm();if(stayPending){$('stayAddr').value=stayPending.location}}
