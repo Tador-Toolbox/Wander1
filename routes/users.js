@@ -10,7 +10,7 @@ router.use(auth);
 // GET /api/users — all users (for discovery)
 router.get('/', async (req, res) => {
   try {
-    const users = await User.find({}, 'firstName lastName handle avatar email').lean();
+    const users = await User.find({}, 'firstName lastName handle avatar').lean();   // no emails of other users
     // Add follower counts
     const ids = users.map(u => u._id);
     const follows = await Follow.find({ following: { $in: ids } });
@@ -30,17 +30,19 @@ router.get('/', async (req, res) => {
 router.get('/:id', async (req, res) => {
   try {
     const isOwnProfile = req.params.id === req.userId.toString();
-    const fields = isOwnProfile ? 'firstName lastName handle avatar email aiProfile' : 'firstName lastName handle avatar email';
+    const fields = isOwnProfile ? 'firstName lastName handle avatar email aiProfile' : 'firstName lastName handle avatar';
+    // someone else's profile: only places they made public, never where they're staying
+    const placeFilter = isOwnProfile ? { user: req.params.id } : { user: req.params.id, isPublic: true, source: { $ne: 'stay' } };
     const user = await User.findById(req.params.id, fields).lean();
     if (!user) return res.status(404).json({ error: 'Not found' });
     const [followers, following, placesCount, posts, isFollowing] = await Promise.all([
       Follow.countDocuments({ following: req.params.id }),
       Follow.countDocuments({ follower: req.params.id }),
-      Place.countDocuments({ user: req.params.id }),
+      Place.countDocuments(placeFilter),
       Post.find({ user: req.params.id }).sort({ createdAt: -1 }).limit(50),
       Follow.findOne({ follower: req.userId, following: req.params.id })
     ]);
-    const places = await Place.find({ user: req.params.id }, 'name location coverPhoto photos tags rating status photoLikes').sort({ createdAt: -1 });
+    const places = await Place.find(placeFilter, 'name location coverPhoto photos tags rating status photoLikes').sort({ createdAt: -1 });
     res.json({
       user: { ...user, followersCount: followers, followingCount: following, placesCount },
       places, posts,
