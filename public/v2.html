@@ -1636,7 +1636,8 @@ function tripMenu(id){
   openSheet('<div class="grab"></div><h2>'+esc(t.name)+'</h2>'+
     '<button class="btn soft" onclick="renameTrip(\''+id+'\')">Rename</button>'+
     (t.shareToken?'<button class="btn soft" onclick="stopShare(\''+id+'\')">Turn off share link</button>':'')+
-    '<button class="btn danger" onclick="deleteTrip(\''+id+'\')">Delete trip (keeps the places)</button>');
+    '<button class="btn danger" onclick="deleteTrip(\''+id+'\')">Delete trip · places move to My map</button>'+
+    '<button class="btn danger" style="background:#B42318;color:#fff" onclick="deleteTrip(\''+id+'\',true)">Delete trip and its places</button>');
 }
 async function renameTrip(id){
   var t=trips.find(function(x){return x._id===id});var n=prompt('Trip name',t.name);if(!n)return;
@@ -1645,9 +1646,12 @@ async function renameTrip(id){
 async function stopShare(id){
   try{await api('/trips/'+id+'/share',{method:'DELETE'});var t=trips.find(function(x){return x._id===id});t.shareToken=null;closeSheet();renderTrips();toast('Share link turned off')}catch(e){toast(e.message)}
 }
-async function deleteTrip(id){
-  if(!confirm('Delete this trip? Your places stay on the map.'))return;
-  try{var r=await api('/trips/'+id,{method:'DELETE'});trips=trips.filter(function(x){return x._id!==id});
+async function deleteTrip(id,withPlaces){
+  var n=places.filter(function(p){return String(p.trip)===id}).length;
+  if(withPlaces){if(!confirm('Delete this trip AND its '+n+' place'+(n===1?'':'s')+'? This can\'t be undone.'))return}
+  else if(!confirm('Delete this trip? Its '+n+' place'+(n===1?'':'s')+' move to My map.'))return;
+  try{var r=await api('/trips/'+id+(withPlaces?'?withPlaces=1':''),{method:'DELETE'});trips=trips.filter(function(x){return x._id!==id});
+    if(withPlaces){places=places.filter(function(p){return String(p.trip)!==id});toast('Trip and '+(r.deletedPlaces||0)+' places deleted');if(tripFilter===id)tripFilter='';closeSheet();renderTrips();renderChips();renderMarkers();return}
     places.forEach(function(p){if(String(p.trip)===id)p.trip=null});
     if(r.removedDuplicates){places=await api('/places');toast(r.removedDuplicates+' place'+(r.removedDuplicates>1?'s were':' was')+' already on My map — kept once')}
     if(tripFilter===id)tripFilter='';closeSheet();renderTrips();renderChips();renderMarkers()}catch(e){toast(e.message)}

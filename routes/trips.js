@@ -67,7 +67,12 @@ router.delete('/:id', async (req, res) => {
   try {
     const trip = await Trip.findOneAndDelete({ _id: req.params.id, user: req.userId });
     if (!trip) return res.status(404).json({ error: 'Not found' });
-    // Remove trip reference from places
+    // ?withPlaces=1 → delete the trip's places too; otherwise they move to My map
+    if (req.query.withPlaces === '1') {
+      const del = await Place.deleteMany({ trip: req.params.id, user: req.userId });
+      console.log(`[trips] deleted trip ${req.params.id} with ${del.deletedCount} places`);
+      return res.json({ ok: true, deletedPlaces: del.deletedCount });
+    }
     await Place.updateMany({ trip: req.params.id }, { $set: { trip: null } });
     // Places that were already on My map would now be there twice → keep one
     const removed = await require('./places').dedupeMyMap(req.userId).catch(() => 0);
