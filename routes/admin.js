@@ -345,16 +345,24 @@ router.post('/thefork-import', adminAuth, async (req, res) => {
   try {
     require('../services/restaurantSources');
     const GuideCache = require('mongoose').models.GuideCache;
-    const b = req.body || {}, city = String(b.city || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 60);
-    const list = (Array.isArray(b.restaurants) ? b.restaurants : []).filter(r => r && r.name && r.lat != null && r.lng != null).slice(0, 5000).map(r => ({
+    const b = req.body || {};
+    // 1.1 files hold several cities: { cities: { lisbon: { restaurants:[…] }, … } }
+    const groups = b.cities && typeof b.cities === 'object' ? Object.entries(b.cities).map(([c, v]) => [c, v && v.restaurants]) : [[b.city, b.restaurants]];
+    const done = [];
+    for (const [cRaw, rows] of groups) {
+    const city = String(cRaw || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 60);
+    const list = (Array.isArray(rows) ? rows : []).filter(r => r && r.name && r.lat != null && r.lng != null).slice(0, 5000).map(r => ({
       name: String(r.name).slice(0, 100), rating: Number(r.rating) || null, reviews: Number(r.reviews) || 0, lat: +r.lat, lng: +r.lng,
       address: String(r.address || '').slice(0, 160), cuisine: String(r.cuisine || '').slice(0, 40), price: Number(r.price) || null,
       avgPrice: Number(r.avgPrice) || null, topRank: Number(r.topRank) || null, insider: !!r.insider, url: String(r.url || '').slice(0, 200)
     }));
-    if (!city || !list.length) return res.status(400).json({ error: 'No restaurants in the file' });
+    if (!city || !list.length) continue;
     await GuideCache.updateOne({ key: 'thefork:' + city }, { key: 'thefork:' + city, items: list, at: new Date() }, { upsert: true });
     console.log(`[admin/thefork-import] ${city}: ${list.length} restaurants`);
-    res.json({ ok: true, city, restaurants: list.length });
+    done.push({ city, n: list.length });
+    }
+    if (!done.length) return res.status(400).json({ error: 'No restaurants in the file' });
+    res.json({ ok: true, city: done.map(d => d.city + ' ' + d.n).join(', '), restaurants: done.reduce((a, d) => a + d.n, 0) });
   } catch (e) { console.error('[admin/thefork-import]', e.message); res.status(500).json({ error: e.message }); }
 });
 
