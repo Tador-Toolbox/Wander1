@@ -603,18 +603,12 @@ router.post('/liquor', auth, async (req, res) => {
   } catch (e) { console.error('[ai/liquor]', e.message); res.status(500).json({ error: 'Could not search shops right now' }); }
 });
 
-/* ─────────────────────────────────────────
-   POST /api/ai/special { country, home? } → what's special in a country (food, souvenirs, cheaper than home, tips)
-   Written once by AI per country+home, cached 180 days in GuideCache key special:<country>:<home>
-───────────────────────────────────────── */
-router.post('/special', auth, async (req, res) => {
-  try {
-    const { GuideCache } = require('../services/restaurantSources');
-    const country = String(req.body.country || '').trim().slice(0, 60), home = String(req.body.home || 'Israel').trim().slice(0, 40);
-    if (!country) return res.status(400).json({ error: 'Country needed' });
+/* What's special in a country — one AI guide per country+home, cached 180 days (used by /special and /build-trip) */
+async function getSpecial(country, home = 'Israel', refresh = false) {
+  const { GuideCache } = require('../services/restaurantSources');
     const key = 'special:' + country.toLowerCase() + ':' + home.toLowerCase();
     const hit = await GuideCache.findOne({ key }).lean();
-    if (hit && hit.items && hit.items.length && !req.body.refresh && Date.now() - new Date(hit.at) < 180 * 864e5) return res.json({ ...hit.items[0], cached: true });
+    if (hit && hit.items && hit.items.length && !refresh && Date.now() - new Date(hit.at) < 180 * 864e5) return { ...hit.items[0], cached: true };
     const prompt = `You are a local travel expert. For a traveller from ${home} visiting ${country}, write what is special about ${country}.
 Return ONLY JSON:
 {"country":"${country}","currency":"EUR","mustTry":[{"name":"","what":"one short line","where":"city/region where it is best, or empty","search":"short Google Maps search to find it near you, e.g. 'pastel de nata bakery'"}],
@@ -624,10 +618,24 @@ Return ONLY JSON:
 Rules: mustTry 6-8 dishes/drinks the country is famous for; buy 5-7 local products worth bringing home (not generic tourist junk); cheaper 4-6 items that are clearly cheaper than in ${home} (brands, wine, cosmetics, clothes, electronics…), only if really cheaper; tips 3-4. Prices are rough ranges with "≈". English only.`;
     const txt = await callAI(prompt, 2500);
     const j = extractJSON(txt);
-    if (!j || !Array.isArray(j.mustTry) || !j.mustTry.length) { console.log('[ai/special] bad AI reply for', country); return res.status(502).json({ error: 'AI did not answer — try again' }); }
+    if (!j || !Array.isArray(j.mustTry) || !j.mustTry.length) { console.log('[ai/special] bad AI reply for', country); return null; }
     j.home = home; j.at = new Date();
     await GuideCache.updateOne({ key }, { key, items: [j], at: new Date() }, { upsert: true });
     console.log(`[ai/special] ${country} (home ${home}): ${j.mustTry.length} try, ${(j.buy || []).length} buy, ${(j.cheaper || []).length} cheaper`);
+  return j;
+}
+
+/* ─────────────────────────────────────────
+   POST /api/ai/special { country, home? } → what's special in a country (food, souvenirs, cheaper than home, tips)
+   Written once by AI per country+home, cached 180 days in GuideCache key special:<country>:<home>
+───────────────────────────────────────── */
+router.post('/special', auth, async (req, res) => {
+  try {
+    const { GuideCache } = require('../services/restaurantSources');
+    const country = String(req.body.country || '').trim().slice(0, 60), home = String(req.body.home || 'Israel').trim().slice(0, 40);
+    if (!country) return res.status(400).json({ error: 'Country needed' });
+    const j = await getSpecial(country, home, req.body.refresh);
+    if (!j) return res.status(502).json({ error: 'AI did not answer — try again' });
     res.json(j);
   } catch (e) { console.error('[ai/special]', e.message); res.status(500).json({ error: 'Could not load this right now' }); }
 });
@@ -2423,17 +2431,55 @@ router.post('/build-trip', auth, async (req, res) => {
       o.night = Math.min(o.night, nd); if (mix.night && !o.night) o.night = 1;
       return o;
     };
-    // Real lists for the mix: MICHELIN restaurants and European Coffee Trip cafés
-    let michelin = [], cafes = [];
-    if (mix) {
-      const center = await require('../services/verifyPlace').cityCenter(city, process.env.GOOGLE_MAPS_API_KEY).catch(() => null);
-      [michelin, cafes] = await Promise.all([
-        mix.food && center ? require('../services/michelin').around(center.lat, center.lng, 12000).catch(e => { console.log('[ai/build-trip] michelin', e.message); return []; }) : [],
-        mix.coffee ? require('../services/coffeeTrip').cityGuide(city.split(',')[0]).then(g => g.found ? g.cafes || [] : []).catch(() => []) : []
+    // Real lists for the trip — every source the app has:
+    // restaurants = MICHELIN + 50 Best Discovery + Boa Cama Boa Mesa + TheFork top + Google top rated, merged and scored (like Smart AI)
+    // cafés = specialty coffee guide; plus the country's must-try food, and the traveler's saved "Where I'm staying"
+    let michelin = [], cafes = [], restaurants = [], special = null, stay = null;
+    const gkey = process.env.GOOGLE_MAPS_API_KEY;
+    const center = await require('../services/verifyPlace').cityCenter(city, gkey).catch(() => null);
+    const countryP = (async () => {
+      if (city.includes(',')) return city.split(',').pop().trim();
+      if (!center) return '';
+      const o = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&zoom=3&accept-language=en&lat=${center.lat}&lon=${center.lng}`, { headers: { 'User-Agent': 'wander1' }, signal: AbortSignal.timeout(5000) }).then(r => r.json()).catch(() => ({}));
+      return (o.address && o.address.country) || '';
+    })();
+    if (center) {
+      const Place = require('../models/Place');
+      const stays = await Place.find({ user: req.userId, source: 'stay' }, 'name location lat lng').lean().catch(() => []);
+      stay = stays.map(s => ({ ...s, d: require('../services/restaurantSources').km(center, s) })).filter(s => s.d < 30).sort((a, b) => a.d - b.d)[0] || null;
+    }
+    {
+      const rs = require('../services/restaurantSources'), wantFood = !mix || mix.food, townName = city.split(',')[0].trim();
+      let bc = [], gf = [], ff = [], tf = [];
+      [michelin, cafes, bc, gf, ff, tf, special] = await Promise.all([
+        wantFood && center ? require('../services/michelin').around(center.lat, center.lng, 12000).catch(e => { console.log('[ai/build-trip] michelin', e.message); return []; }) : [],
+        !mix || mix.coffee ? require('../services/coffeeTrip').cityGuide(townName).then(g => g.found ? g.cafes || [] : []).catch(() => []) : [],
+        wantFood && center ? rs.bcbmAround(center.lat, center.lng, 12, gkey).catch(() => []) : [],
+        wantFood && center ? rs.googleFavourites(center.lat, center.lng, 4000, gkey).catch(() => []) : [],
+        wantFood ? require('../services/fifty').town(townName, gkey).catch(() => []) : [],
+        wantFood && center ? rs.theforkAround(center.lat, center.lng, 12).catch(() => []) : [],
+        countryP.then(c => c ? getSpecial(c).catch(() => null) : null)
       ]);
       michelin = michelin.slice().sort((a, b) => b.rank - a.rank).slice(0, 40);
       cafes = cafes.slice().sort((a, b) => (Number(b.winner) || 0) - (Number(a.winner) || 0) || (b.rating || 0) - (a.rating || 0)).slice(0, 25);
-      console.log(`[ai/build-trip] mix ${JSON.stringify(mix)} · michelin ${michelin.length} · cafés ${cafes.length}`);
+      // merge into one list: name → sources + score (same 0–100 scale as Smart AI)
+      const nm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+      const all = [];
+      const put = (name, lat, lng, src, score, extra) => {
+        if (!name) return;
+        const n = nm(name), hit = all.find(r => (nm(r.name).slice(0, 7) === n.slice(0, 7)) && (lat == null || r.lat == null || rs.km(r, { lat, lng }) < 0.15));
+        if (hit) { if (!hit.src.includes(src)) { hit.src.push(src); hit.scores.push(score); } Object.assign(hit, extra || {}); }
+        else all.push({ name, lat, lng, src: [src], scores: [score], ...(extra || {}) });
+      };
+      const MS = { 3: 100, 2: 95, 1: 90, 0.5: 85, 0: 80 };
+      michelin.forEach(r => put(r.name, r.lat, r.lng, 'MICHELIN', MS[r.rank] || 80, { award: r.award, price: r.price }));
+      ff.filter(x => x.type === 'restaurant' && !x.closed).forEach(x => put(x.name, x.lat, x.lng, '50 Best', 85));
+      bc.forEach(x => put(x.name, x.lat, x.lng, 'Boa Cama Boa Mesa', 82));
+      gf.forEach(x => put(x.name, x.lat, x.lng, 'Google top rated', Math.max(0, Math.min(100, ((x.rating || 4.5) - 3.5) / 1.5 * 100))));
+      tf.filter(t => t.topRank || (t.rating >= 9.2 && t.reviews >= 200)).forEach(t => put(t.name, t.lat, t.lng, 'TheFork top', Math.max(0, Math.min(100, (t.rating - 7) / 3 * 100)), { tfRank: t.topRank }));
+      all.forEach(r => { r.score = Math.round(Math.min(100, r.scores.reduce((a, b) => a + b, 0) / r.scores.length + 2 * (r.src.length - 1))); });
+      restaurants = all.sort((a, b) => b.src.length - a.src.length || b.score - a.score).slice(0, 45);
+      console.log(`[ai/build-trip] mix ${JSON.stringify(mix)} · restaurants ${restaurants.length} (michelin ${michelin.length}, 50best ${ff.length}, bcbm ${bc.length}, google ${gf.length}, thefork top ${tf.filter(t => t.topRank).length}) · cafés ${cafes.length} · must-try ${special ? special.mustTry.length : 0} · stay ${stay ? stay.name : 'none'}`);
     }
     const mixRules = bd => {
       if (!mix) return '';
@@ -2441,11 +2487,19 @@ router.post('/build-trip', auth, async (req, res) => {
       lines.push(`- TRIP MIX (the traveler chose this — follow it closely). For these ${bd.length} day(s) plan about: ${c.sights} sights/culture, ${c.food} restaurants, ${c.coffee} specialty cafés, ${c.night} nightlife stops, ${c.shop} shopping stops. A category with 0 must NOT appear at all.`);
       lines.push('- Give every stop a "type": one of "sights", "food", "coffee", "night", "shop".');
       lines.push('- Never write the word "Michelin" or name any guide in the title, summary or "why" texts.');
-      if (c.food) lines.push('- Restaurants at lunch (12:30–14:00) or dinner (19:30–21:00).' + (michelin.length ? ' Choose restaurants from this MICHELIN Guide list first (stars and Bib Gourmand preferred, mix price levels):\n' + michelin.map(r => `  ${r.name} (${r.award.replace(/[^\w\s]/g, '').trim()}${r.price ? ', ' + r.price : ''})`).join('\n') : ''));
-      if (c.coffee) lines.push('- Cafés in the morning or mid-afternoon.' + (cafes.length ? ' Choose cafés from this specialty coffee guide list:\n' + cafes.map(x => `  ${x.name}${x.winner ? ' (award winner)' : ''}`).join('\n') : ''));
+      if (c.food) lines.push('- Restaurants at lunch (12:30–14:00) or dinner (19:30–21:00).');
+      if (c.coffee) lines.push('- Cafés in the morning or mid-afternoon.');
       if (c.night) lines.push('- Nightlife stops start at 22:00 or later, at most one per night. After a night out, start the next day at 11:00 or later.');
       if (c.shop) lines.push('- Shopping: markets ONLY on the weekdays they are open; also malls and shopping streets.');
       return lines.join('\n') + '\n';
+    };
+    const listRules = () => {
+      const L = [];
+      if (restaurants.length && (!mix || mix.food)) L.push('- RESTAURANTS: choose them from this list of recommended places (best first; "sources" = how many guides/ratings recommend it). Prefer places with 2+ sources, mix price levels, and keep them near that day\'s other stops:\n' + restaurants.map(r => `  ${r.name} (${r.src.length} source${r.src.length > 1 ? 's' : ''}, score ${r.score}${r.price ? ', ' + r.price : ''})`).join('\n'));
+      if (cafes.length && (!mix || mix.coffee)) L.push('- CAFÉS: choose them from this specialty coffee guide list:\n' + cafes.map(x => `  ${x.name}${x.winner ? ' (award winner)' : ''}`).join('\n'));
+      if (special && special.mustTry && special.mustTry.length) L.push('- LOCAL FOOD: the traveler should taste these local specialities during the trip: ' + special.mustTry.map(x => x.name).join(', ') + '. When a restaurant or café stop is a good place for one, say it in its "why" (e.g. "best francesinha in town"). Spread them over the days.');
+      if (stay) L.push(`- The traveler is staying at "${stay.name}"${stay.location ? ' (' + stay.location + ')' : ''}. Start each day near there and end evenings within easy reach of it.`);
+      return L.length ? L.join('\n') + '\n' : '';
     };
     if (mix) pace.n = pace.n + (mix.night ? 1 : 0); // a night out comes on top of the day's stops
     // Long trips are planned in blocks of up to 4 days (one AI answer per block, run in parallel) so the JSON never gets cut off
@@ -2463,8 +2517,7 @@ ${p.atmosphere ? 'Nightlife atmosphere preference: ' + p.atmosphere : ''}${build
 Rules:
 - Use ONLY real, specific places that exist on Google Maps in or near ${city}.
 - ${pace.txt} (some may be filtered out after verification), in a sensible geographic order, with a rough time (e.g. "09:30").
-${mixRules(bd)}
-- Make sure each place is open on that weekday (e.g. many museums close on Mondays).
+${mixRules(bd)}${listRules()}- Make sure each place is open on that weekday (e.g. many museums close on Mondays).
 - Match the traveler's wishes above all.
 - NEVER suggest these places, they are permanently closed: ${closedNames.join(', ') || 'none'}.
 - Only suggest nightclubs you are sure are currently operating.
@@ -2526,11 +2579,14 @@ Reply ONLY with valid JSON, no markdown:
       const n = norm(st.name);
       const m = michelin.find(r => { const rn = norm(r.name); return rn && (n === rn || n.startsWith(rn + ' ') || rn.startsWith(n + ' ')); });
       if (m && m.rank) st.badge = m.award;
-      const c = !m && cafes.find(x => { const xn = norm(x.name); return xn && (n === xn || n.startsWith(xn + ' ') || xn.startsWith(n + ' ')); });
+      const rr = restaurants.find(r => { const rn = norm(r.name); return rn && (n === rn || n.startsWith(rn + ' ') || rn.startsWith(n + ' ')); });
+      if (rr && !st.badge) st.badge = rr.src.length >= 2 ? '✨ Recommended by ' + rr.src.length + ' sources' : rr.src[0] === 'TheFork top' ? 'TheFork Top' + (rr.tfRank ? ' 100 #' + rr.tfRank : '') : rr.src[0] === 'Google top rated' ? '⭐ Top rated on Google' : rr.src[0];
+      const c = !m && !rr && cafes.find(x => { const xn = norm(x.name); return xn && (n === xn || n.startsWith(xn + ' ') || xn.startsWith(n + ' ')); });
       if (c) st.badge = c.winner ? '🏆 Award-winning café' : '☕ Specialty coffee guide';
     }));
     plan.pace = req.body.pace || 'balanced';
     plan.mix = mix;
+    plan.sources = { restaurants: restaurants.length, cafes: cafes.length, mustTry: special ? special.mustTry.map(x => x.name) : [], stay: stay ? stay.name : '' };
     plan.droppedCount = dropped.length;
     plan.clubEvents = clubEvents;
     plan.weather = await weatherP;

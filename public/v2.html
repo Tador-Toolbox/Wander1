@@ -2128,6 +2128,7 @@ function drawPlan(){
   var planCC=tipCountry(plan.city,plan.title,((plan.days||[])[0]&&(plan.days[0].stops||[])[0]||{}).address);
   if(!W&&!plan._wxTried)planWeatherFetch(plan);
   h+=tipCard(planCC)+plugLine(planCC)+specialLine(planCC);
+  var PS=plan.sources;if(PS&&(PS.restaurants||PS.cafes||(PS.mustTry||[]).length||PS.stay))h+='<div class="holLine" style="background:#EEF7F0;color:#1E5C33">✓ <b>Built with</b><span>'+[PS.restaurants?PS.restaurants+' recommended restaurants (all guides + ratings)':'',PS.cafes?PS.cafes+' specialty cafés':'',(PS.mustTry||[]).length?'local food: '+esc(PS.mustTry.slice(0,4).join(', ')):'',PS.stay?'days start near '+esc(PS.stay):''].filter(Boolean).join(' · ')+'</span></div>';
   // holidays: one compact line each, or a single all-clear line
   h+=hol.length?hol.map(function(x){return '<div class="holLine">🗓 <b>'+esc(x.date?fmtDay(x.date):'')+' — '+esc(x.name)+'</b>'+(x.note?'<span>'+esc(x.note)+'</span>':'')+'</div>'}).join('')
     :'<div class="holLine ok">✓ No public holidays on your dates</div>';
