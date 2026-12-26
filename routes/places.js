@@ -98,6 +98,17 @@ router.put('/:id', async (req, res) => {
 });
 
 // DELETE /api/places/:id
+// DELETE /api/places/mymap/all?only=been → clear My map (places with no trip; never "Where I'm staying")
+router.delete('/mymap/all', async (req, res) => {
+  try {
+    const q = { user: req.userId, trip: null, source: { $ne: 'stay' } };
+    if (req.query.only === 'been') q.status = 'been';
+    const del = await Place.deleteMany(q);
+    console.log(`[places] cleared My map${req.query.only === 'been' ? ' (visited)' : ''}: ${del.deletedCount}`);
+    res.json({ ok: true, deleted: del.deletedCount });
+  } catch (e) { res.status(500).json({ error: 'Server error' }); }
+});
+
 router.delete('/:id', async (req, res) => {
   try {
     const place = await Place.findOneAndDelete({ _id: req.params.id, user: req.userId });
