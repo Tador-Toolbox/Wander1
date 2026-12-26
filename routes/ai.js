@@ -584,6 +584,26 @@ router.post('/coffee', auth, async (req, res) => {
 });
 
 /* ─────────────────────────────────────────
+   POST /api/ai/liquor  { lat, lng } → nearest liquor / wine shops, nearest first, with open-now
+───────────────────────────────────────── */
+router.post('/liquor', auth, async (req, res) => {
+  try {
+    const key = process.env.GOOGLE_MAPS_API_KEY, lat = +req.body.lat, lng = +req.body.lng;
+    if (!isFinite(lat) || !isFinite(lng)) return res.status(400).json({ error: 'Location needed' });
+    const urls = [`type=liquor_store`, `keyword=${encodeURIComponent('wine shop')}`].map(q => `https://maps.googleapis.com/maps/api/place/nearbysearch/json?location=${lat},${lng}&rankby=distance&${q}&key=${key}`);
+    const all = (await Promise.all(urls.map(u => fetch(u).then(r => r.json()).catch(() => ({}))))).flatMap(d => d.results || []);
+    const seen = new Set(), km = (a, b) => { const dx = (a.lat - b.lat) * 111, dy = (a.lng - b.lng) * 111 * Math.cos(a.lat * Math.PI / 180); return Math.sqrt(dx * dx + dy * dy); };
+    const shops = all.filter(p => p.business_status !== 'CLOSED_PERMANENTLY' && !seen.has(p.place_id) && seen.add(p.place_id)).map(p => ({
+      name: p.name, placeId: p.place_id, lat: p.geometry.location.lat, lng: p.geometry.location.lng, address: p.vicinity || '',
+      rating: p.rating || null, reviews: p.user_ratings_total || 0, openNow: p.opening_hours ? !!p.opening_hours.open_now : null,
+      distM: Math.round(km({ lat, lng }, p.geometry.location) * 1000), photoRef: p.photos && p.photos[0] && p.photos[0].photo_reference
+    })).sort((a, b) => a.distM - b.distM).slice(0, 20);
+    console.log(`[ai/liquor] ${lat.toFixed(3)},${lng.toFixed(3)}: ${shops.length}`);
+    res.json({ shops });
+  } catch (e) { console.error('[ai/liquor]', e.message); res.status(500).json({ error: 'Could not search shops right now' }); }
+});
+
+/* ─────────────────────────────────────────
    POST /api/ai/michelin  { city } or { lat, lng }  → MICHELIN Guide restaurants
 ───────────────────────────────────────── */
 router.post('/michelin', auth, async (req, res) => {
@@ -628,9 +648,9 @@ router.post('/michelin', auth, async (req, res) => {
       .forEach(x => add({ ...x, cuisine: '', address: x.gaddress || x.address, url: x.url }, 'fifty'));
     gf.forEach(x => add(x, q ? 'hit' : 'fav'));
     const center = { lat, lng };
-    list.forEach(r => { const t = tfMatch(r); if (t) r.tf = { rating: t.rating, reviews: t.reviews, topRank: t.topRank, url: t.url }; });
+    list.forEach(r => { const t = tfMatch(r); if (t) r.tf = { rating: t.rating, reviews: t.reviews, topRank: t.topRank, url: t.url, price: t.price }; });
     if (!q) tf.filter(t => (t.topRank || (t.rating >= 9.2 && t.reviews >= 200)) && !list.some(r => r.tf && r.tf.url === t.url))
-      .forEach(t => list.push({ name: t.name, lat: t.lat, lng: t.lng, address: t.address, cuisine: t.cuisine, rank: -1, tf: { rating: t.rating, reviews: t.reviews, topRank: t.topRank, url: t.url } }));
+      .forEach(t => list.push({ name: t.name, lat: t.lat, lng: t.lng, address: t.address, cuisine: t.cuisine, rank: -1, tf: { rating: t.rating, reviews: t.reviews, topRank: t.topRank, url: t.url, price: t.price } }));
     list.forEach(r => {
       if ((r.rating || 0) >= 4.5 && (r.reviews || 0) >= 300) r.fav = true; // Google agrees too
       r.tfTop = !!(r.tf && (r.tf.topRank || (r.tf.rating >= 9.2 && r.tf.reviews >= 200)));
@@ -654,6 +674,19 @@ router.post('/michelin', auth, async (req, res) => {
     }));
     list.forEach(r => { r.sources = (r.michelin ? 1 : 0) + (r.bcbm ? 1 : 0) + (r.fifty ? 1 : 0) + (r.fav ? 1 : 0) + (r.tfTop ? 1 : 0); });
     if (req.body.min2) list = list.filter(r => r.sources >= 2);   // ✨ only places recommended by 2+ sources
+    // price level 1–4 from whichever source has it (MICHELIN words, Google €€, TheFork 1–4)
+    const priceLevel = r => {
+      const p = String(r.price || '');
+      if (/budget|inexpensive|cheap/i.test(p)) return 1;
+      if (/moderate/i.test(p)) return 2;
+      if (/special|treat|bit more/i.test(p)) return 3;
+      if (/spare no|expensive|luxur/i.test(p)) return 4;
+      const sym = (p.match(/[€$£¥₪]/g) || []).length; if (sym) return Math.min(4, sym);
+      return r.tf && r.tf.price ? Math.min(4, r.tf.price) : null;
+    };
+    list.forEach(r => { r.priceLevel = priceLevel(r); });
+    const prices = Array.isArray(req.body.prices) ? req.body.prices.map(Number).filter(n => n >= 1 && n <= 4) : [];
+    if (prices.length) list = list.filter(r => r.priceLevel == null ? false : prices.includes(r.priceLevel));
     if (req.body.smart) { // 🧠 Smart AI: one 0–100 score from every source, best 10 first
       const shrink = (v, n) => { const w = Math.min(1, Math.log10((n || 0) + 1) / 3); return 70 + (v - 70) * w; };
       const clamp = v => Math.max(0, Math.min(100, v));

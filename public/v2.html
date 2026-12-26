@@ -259,6 +259,7 @@ select.field{appearance:none;-webkit-appearance:none;background:#fff url("data:i
       <button class="aiBtn" onclick="michelinForm()"><span class="aiIco" style="background:#FDECEC;color:#B4121B"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c1.2 2.2 2.6 3 5 3-1 2 -1 3.6 0 6-2.4 0-3.8.8-5 3-1.2-2.2-2.6-3-5-3 1-2.4 1-4 0-6 2.4 0 3.8-.8 5-3Z"/><path d="M8 21h8M12 15v6"/></svg></span><span><b>Restaurants</b><small>Top-rated restaurants near you</small></span><svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg></button>
       <button class="aiBtn" onclick="coffeeForm()"><span class="aiIco" style="background:#F4ECE4;color:#6B3E1E"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5Z"/><path d="M17 11h1.5a2.5 2.5 0 0 1 0 5H17"/><path d="M8 3c0 1.5 1 1.5 1 3M12 3c0 1.5 1 1.5 1 3"/></svg></span><span><b>Coffee</b><small>The best specialty cafés</small></span><svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg></button>
       <button class="aiBtn" onclick="shopForm()"><span class="aiIco" style="background:#FFF6E0;color:#9A6400"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 8h14l-1 12H6Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg></span><span><b>Shopping</b><small>Malls, markets and shopping streets</small></span><svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg></button>
+      <button class="aiBtn" onclick="findLiquor()"><span class="aiIco" style="background:#F3ECFB;color:#6B2FA3"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4v4l2 3v12a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V9l2-3Z"/><path d="M8 13h8"/></svg></span><span><b>Liquor store</b><small>Wine and drink shops near you, open now first</small></span><svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg></button>
       <button class="aiBtn" onclick="aiEvents()"><span class="aiIco" style="background:#FDECEF;color:#B4234A"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg></span><span><b>Tonight&#39;s events</b><small>Parties and clubs near you</small></span><svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg></button>
       <button class="aiBtn" onclick="tripEventsPick()"><span class="aiIco" style="background:#F3F1FB;color:#5B3FC4"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span><span><b>Events on my trip</b><small>Parties during your trip dates</small></span><svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg></button>
       <button class="aiBtn" onclick="aiTripPick()"><span class="aiIco" style="background:var(--blue-soft);color:var(--blue)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M2 16l20-8-6 14-3-6-6-2Z"/></svg></span><span><b>More for my trip</b><small>New places to add to a trip</small></span><svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg></button>
@@ -1277,12 +1278,14 @@ async function findCoffee(city){
   }catch(e){aiErr(e)}
 }
 /* ---------- MICHELIN Guide restaurants ---------- */
-var michQv='';
+var michQv='',michPrices=[],michOpen='';
 function michelinForm(){
-  michQv='';
+  michQv='';michPrices=[];michOpen='';
   openSheet('<div class="grab"></div><h2>Find a restaurant</h2><div class="sub">Top restaurants, nearest first: MICHELIN, local guides and Google favourites.</div>'+
     '<label class="lbl">What do you feel like? (optional)<input class="field" id="michQ" oninput="michQv=this.value" placeholder="e.g. ramen, vegan, seafood, brunch"></label>'+
     '<div class="chips" style="display:flex;gap:6px;flex-wrap:wrap">'+['Kids','Seafood','Japanese','Vegan','Brunch','Pizza','Steak','Local food'].map(function(c){return '<button class="chip" style="height:32px;padding:0 12px;border-radius:99px;border:1.5px solid var(--line);background:#fff;font-weight:700;font-size:13px" onclick="$(\'michQ\').value=michQv=\''+c+'\'">'+c+'</button>'}).join('')+'</div>'+
+    '<div class="lbl">Price<div class="mixPre" id="michPrice">'+[1,2,3,4].map(function(n){return '<button data-n="'+n+'" onclick="this.classList.toggle(\'on\');michPrices=[].slice.call(document.querySelectorAll(\'#michPrice .on\')).map(function(b){return +b.dataset.n})">'+'€€€€'.slice(0,n)+'</button>'}).join('')+'</div></div>'+
+    '<div class="lbl">When<div class="mixPre" id="michOpen">'+[['','Any time'],['now','Open now'],['tonight','Open tonight']].map(function(o,k){return '<button data-v="'+o[0]+'" class="'+(k?'':'on')+'" onclick="document.querySelectorAll(\'#michOpen button\').forEach(function(b){b.className=\'\'});this.className=\'on\';michOpen=this.dataset.v">'+o[1]+'</button>'}).join('')+'</div></div>'+
     '<button class="btn blue" onclick="closeSheet();findMichelin(\'\',true)" style="background:linear-gradient(90deg,#5B3FC4,#1F5FD6)">🧠 Smart AI — 10 best picks near me</button>'+
     '<div class="sub" style="font-size:12.5px;margin-top:-6px">Combines every rating (MICHELIN, 50 Best, TheFork, Google…) into one score.</div>'+
     '<button class="btn soft" onclick="closeSheet();findMichelin(\'\',false,true)">✨ Only places 2+ sources recommend</button>'+
@@ -1296,18 +1299,25 @@ async function findMichelin(city,smart,min2){
   var q=String(michQv||'').trim();
   go('vAI');aiMode='michelin';aiTripId=null;aiLoading(smart?'🧠 Comparing every rating near you…':'Finding '+(q?q+' ':'')+'restaurants'+(city?' in '+city:' near you')+'…');
   try{
-    var body={city:city,q:q,smart:!!smart,min2:!!min2};
+    var body={city:city,q:q,smart:!!smart,min2:!!min2,prices:michPrices};
     if(!city){var pos=await getPos();if(!pos)throw new Error('location is blocked — type a city instead');body.lat=pos.lat;body.lng=pos.lng;body.town=await cityName(pos).catch(function(){return ''})}
     var r=await api('/ai/michelin',{method:'POST',body:body});
     if(!r.restaurants.length){$('aiRes').innerHTML='<button class="back" onclick="aiBack()">‹ Back</button><h2>Find a restaurant</h2><div class="loading">No top restaurants found '+(r.near?'near you':'in '+esc(city))+'. Try a bigger city nearby.</div>';return}
+    if(michOpen){ // keep only places Google says are open now / tonight (19:00–22:00); unknown hours are kept and marked
+      aiLoading('Checking opening hours…');
+      var keep=[],next=0,R=r.restaurants;
+      await Promise.all([0,1,2,3,4].map(async function(){while(next<R.length){var x=R[next++];var o=x.placeId?await openCheck(x.placeId,michOpen):null;x.openNote=o;if(o!=='closed')keep.push(x)}}));
+      r.restaurants=R.filter(function(x){return keep.indexOf(x)>=0});r.total=r.restaurants.length;
+    }
     var items=r.restaurants.map(function(x){
       var src=[];
       if(x.michelin)src.push(x.award+(x.green?' 🌿 Green Star':''));
       if(x.bcbm)src.push('Boa Cama Boa Mesa');
       if(x.fifty)src.push('50 Best Discovery');
-      if(x.fav)src.push('🔥 Local favourite');
+      if(x.fav)src.push('⭐ Top rated on Google');
       if(x.tf&&x.tf.topRank)src.push('TheFork Top 100 #'+x.tf.topRank);
       if(x.kidsMenu||x.kidsOk)src.unshift(x.kidsMenu?'👶 Kids menu':x.kidsGuess?'👶 Family friendly (from search)':'👶 Good for kids');
+      if(x.openNote==='open')src.unshift(michOpen==='now'?'🟢 Open now':'🟢 Open tonight');else if(x.openNote==='unknown')src.push('Hours unknown');
       var bits=[x.smart?'🧠 Smart score '+x.smart+'/100'+(x.reason?' · '+x.reason:''):'',x.sources>=2?'✨ Recommended by '+x.sources+' sources':''].concat(src).filter(Boolean).join(' · ');
       var info=[x.rating?'Google ★'+x.rating+(x.reviews?' ('+Number(x.reviews).toLocaleString('en')+')':''):'',x.tf&&x.tf.rating?'TheFork '+x.tf.rating+(x.tf.reviews?' ('+Number(x.tf.reviews).toLocaleString('en')+')':''):'',(x.distM<1000?x.distM+' m':(x.distM/1000).toFixed(1)+' km'),x.cuisine,x.price].filter(Boolean).join(' · ');
       return {name:x.name,why:[bits,info].filter(Boolean).join(' · '),address:x.address||'',lat:x.lat,lng:x.lng,placeId:x.placeId||'',photo:x.photo||'',ev:x.url?{web:x.url}:null,
@@ -1315,7 +1325,7 @@ async function findMichelin(city,smart,min2){
     });
     aiShowResults(min2?'✨ Recommended by 2+ sources · '+r.total+' '+(q?q+' ':'')+(r.near?'near you':'in '+city):smart?'🧠 Smart AI · top '+r.total+' '+(q?q+' ':'')+(r.near?'near you':'in '+city):(q?q.charAt(0).toUpperCase()+q.slice(1)+' ':'Restaurants ')+(r.near?'near you':'in '+city)+' · '+r.total+' places',items);
     var more=$('aiMoreBtn');if(more)more.remove();
-    $('aiRes').insertAdjacentHTML('beforeend','<div class="sub" style="font-size:12px;margin-top:8px">'+(smart?'Smart score 0–100: every rating turned to the same scale and averaged; more reviews count more, and a bonus when sources agree.':(r.near?'Nearest first.':'Closest to the city centre first.'))+' Sources: MICHELIN Guide, 50 Best Discovery, Boa Cama Boa Mesa (Portugal), TheFork and Google local favourites (★4.5+ with 300+ reviews). Map pins: gold = stars, orange = Bib Gourmand, grey = MICHELIN Guide, purple = 50 Best Discovery, green = Boa Cama Boa Mesa, blue = Google favourite.</div>');
+    $('aiRes').insertAdjacentHTML('beforeend','<div class="sub" style="font-size:12px;margin-top:8px">'+(smart?'Smart score 0–100: every rating turned to the same scale and averaged; more reviews count more, and a bonus when sources agree.':(r.near?'Nearest first.':'Closest to the city centre first.'))+' Sources: MICHELIN Guide, 50 Best Discovery, Boa Cama Boa Mesa (Portugal), TheFork and ⭐ Top rated on Google (★4.5+ with 300+ reviews). Map pins: gold = stars, orange = Bib Gourmand, grey = MICHELIN Guide, purple = 50 Best Discovery, green = Boa Cama Boa Mesa, blue = Google favourite.</div>');
   }catch(e){aiErr(e)}
 }
 /* ---------- Power plugs: socket types, voltage and frequency by country ---------- */
@@ -1709,6 +1719,22 @@ function listMap(on){
 function resCard(i){
   var p=aiResults[i];if(!p)return;
   $('resCard').innerHTML='<button class="t" onclick="aiShow('+i+')"><b>'+(i+1)+'. '+esc(p.name)+'</b><small>'+esc(p.why||p.address||'')+'</small></button>'+aiAddBtn(i).replace('id="aiAdd'+i+'"','id="aiAddC'+i+'"');
+}
+/* ---------- Liquor / wine shops near me ---------- */
+async function findLiquor(){
+  go('vAI');aiMode='liquor';aiTripId=null;aiLoading('Finding liquor stores near you…');
+  try{
+    var pos=await getPos();if(!pos)throw new Error('location is blocked — turn on location to find shops near you');
+    var r=await api('/ai/liquor',{method:'POST',body:{lat:pos.lat,lng:pos.lng}});
+    if(!r.shops.length){$('aiRes').innerHTML='<button class="back" onclick="aiBack()">‹ Back</button><h2>Liquor store</h2><div class="loading">No liquor or wine shops found near you.</div>';return}
+    var shops=r.shops.slice().sort(function(a,b){return (b.openNow===true)-(a.openNow===true)||a.distM-b.distM});
+    var items=shops.map(function(x){
+      var st=x.openNow===true?'🟢 Open now':x.openNow===false?'🔴 Closed now':'Hours unknown';
+      return {name:x.name,why:[st,x.rating?'Google ★'+x.rating+(x.reviews?' ('+x.reviews+')':''):'',x.distM<1000?x.distM+' m':(x.distM/1000).toFixed(1)+' km'].filter(Boolean).join(' · '),address:x.address,lat:x.lat,lng:x.lng,placeId:x.placeId,pin:x.openNow?'#1E7A45':'#5B6B82'};
+    });
+    aiShowResults('Liquor stores near you · '+items.length,items);
+    var more=$('aiMoreBtn');if(more)more.remove();
+  }catch(e){aiErr(e)}
 }
 function aiErr(e){$('aiRes').innerHTML='<button class="back" onclick="aiBack()">‹ Back</button><div class="loading">Sorry, '+esc(e.message||e)+'</div>'}
 function getPos(){
@@ -2167,6 +2193,22 @@ function googleNight(placeId){
       var t=nxt?String(nxt.p.open.time):'';
       res({closed:true,next:nxt?['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][nxt.p.open.day]+' '+t.slice(0,2)+':'+t.slice(2):''});
     })}catch(e){res(null)}
+  });
+}
+// Google opening hours: 'open' / 'closed' / 'unknown' — now, or tonight (any time 19:00–22:00 local)
+function openCheck(placeId,mode){
+  return new Promise(function(res){
+    try{new google.maps.places.PlacesService(map).getDetails({placeId:placeId,fields:['opening_hours','utc_offset_minutes','business_status']},function(d,st){
+      if(st!=='OK'||!d)return res('unknown');
+      if(d.business_status&&d.business_status!=='OPERATIONAL')return res('closed');
+      var oh=d.opening_hours;if(!oh||!oh.periods)return res('unknown');
+      if(mode==='now'){try{return res(oh.isOpen()?'open':'closed')}catch(e){}}
+      var per=oh.periods;if(per.length===1&&per[0].open&&!per[0].close)return res('open');
+      var W=10080,now=new Date(Date.now()+(d.utc_offset_minutes||0)*60000),day=now.getUTCDay(),nowM=day*1440+now.getUTCHours()*60+now.getUTCMinutes();
+      var w0=mode==='now'?nowM:day*1440+19*60,w1=mode==='now'?nowM+1:day*1440+22*60;
+      var mm=function(x){return x.day*1440+parseInt(String(x.time).slice(0,2),10)*60+parseInt(String(x.time).slice(2),10)};
+      res(per.some(function(p){if(!p.open||!p.close)return false;var o=mm(p.open),c=mm(p.close);if(c<=o)c+=W;return [0,W,-W].some(function(k){return o+k<w1&&c+k>w0})})?'open':'closed');
+    })}catch(e){res('unknown')}
   });
 }
 function evBlock(e){
