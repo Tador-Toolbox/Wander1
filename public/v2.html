@@ -223,6 +223,7 @@ select.field{appearance:none;-webkit-appearance:none;background:#fff url("data:i
 .plugGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
 .plugCard{background:var(--soft);border-radius:14px;padding:12px;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}.plugCard small{font-size:12.5px;color:var(--muted);line-height:1.35}
 .spSec{background:#fff;border-radius:16px;padding:12px 14px;margin:10px 0;box-shadow:0 1px 3px rgba(0,0,0,.06)}.spSec h3{margin:0 0 6px;font-size:16px}.spRow{padding:9px 0;border-top:1px solid #F0F0F3;display:flex;flex-direction:column;gap:3px}.spRow:first-of-type{border-top:0}.spRow b{font-size:15px}.spRow b em{font-style:normal;font-weight:500;color:#1E7A45;font-size:13px;margin-left:4px}.spRow span{font-size:13.5px;color:#555;line-height:1.4}.spCmp em{font-style:normal;color:#1E7A45;font-weight:600}.spCmp i{color:#888;font-style:normal}.spFind{align-self:flex-start;margin-top:3px;border:0;background:#FFF1E6;color:#8A3F06;border-radius:999px;padding:5px 11px;font-size:13px;font-weight:600}
+.swapB{margin-right:6px;font-size:17px;padding:6px 11px}
 </style></head><body>
 
 <!-- LOGIN -->
@@ -2138,11 +2139,11 @@ function drawPlan(){
     var wd=plan.weather&&plan.weather.days&&plan.weather.days[d.date];
     h+='<div style="margin-top:8px"><div class="eyebrow">Day '+(di+1)+' · '+esc(fmtDay(d.date))+'</div><h3 style="font-size:17px;margin-top:2px">'+esc(d.title||'')+'</h3>'+
       (wd?'<div class="wxChip">'+wd.icon+' '+wd.min+'–'+wd.max+'°C'+(wd.rain!=null?' · '+wd.rain+'% rain':'')+(plan.weather.kind==='typical'?' <span>typical</span>':'')+'</div>':'')+'</div>';
-    (d.stops||[]).forEach(function(st){
+    (d.stops||[]).forEach(function(st,si){
       var i=aiResults.push({name:st.name,why:(st.time?st.time+' · ':'')+(st.badge?st.badge+' · ':'')+(st.why||''),address:st.address,lat:st.lat,lng:st.lng,placeId:st.placeId,day:di,time:st.time||'',tip:st.why||''})-1;
       h+='<div class="sug"><button class="thumb" aria-label="Open '+esc(st.name)+'" onclick="aiShow('+i+')" id="aiTh'+i+'"></button>'+
         '<button class="t" onclick="aiShow('+i+')"><b>'+esc(st.name)+'</b><small>'+esc(aiResults[i].why)+'</small>'+'</button>'+
-        aiAddBtn(i)+'</div>';
+        '<button class="add swapB" title="Find another place" aria-label="Find another place" onclick="planSwap('+di+','+si+')">↻</button>'+aiAddBtn(i)+'</div>';
     });
     var nights=window._clubByDay[d.date]||[];
     if(nights.length){
@@ -2150,7 +2151,8 @@ function drawPlan(){
         (nights.length>2?'<button class="moreLink" onclick="showNights(\''+d.date+'\')">+'+(nights.length-2)+' more parties</button>':'')+'</div>';
     }
   });
-  h+='<button class="btn blue" id="savePlanBtn" style="width:100%;margin-top:8px" onclick="savePlan()">Save as a trip ('+aiResults.length+' places)</button>';
+  h+='<button class="btn blue" id="savePlanBtn" style="width:100%;margin-top:8px" onclick="savePlan()">Save as a trip ('+aiResults.length+' places)</button>'+
+    '<button class="btn soft" style="width:100%" onclick="planPdf()">📄 Save as PDF</button>';
   $('aiRes').innerHTML=h;
   aiResults.forEach(function(p,i){
     if(!p.placeId||!window.google)return;
@@ -2158,6 +2160,47 @@ function drawPlan(){
       var el=$('aiTh'+i);if(el&&r&&r.photos&&r.photos[0]){el.style.backgroundImage='url("'+r.photos[0].getUrl({maxWidth:300})+'")';p.photo=r.photos[0].getUrl({maxWidth:800})}
     });
   });
+}
+// ↻ Find another place for one stop (same kind, nearby, verified) → pick one to swap in
+async function planSwap(di,si){
+  var st=plan.days[di].stops[si];
+  openSheet('<div class="grab"></div><h2>Instead of '+esc(st.name)+'</h2><div class="loading"><div class="spin"></div>Finding other places nearby…</div>');
+  try{
+    var exclude=[];plan.days.forEach(function(d){(d.stops||[]).forEach(function(x){exclude.push(x.name)})});
+    var r=await api('/ai/swap-stop',{method:'POST',body:{city:plan.city,date:plan.days[di].date,stop:{name:st.name,type:st.type,time:st.time,lat:st.lat,lng:st.lng,why:st.why},exclude:exclude}});
+    window._swap={di:di,si:si,opts:r.options||[]};
+    if(!window._swap.opts.length){openSheet('<div class="grab"></div><h2>Instead of '+esc(st.name)+'</h2><div class="sub">No other good place found nearby. Try again for different ideas.</div><button class="btn soft" onclick="planSwap('+di+','+si+')">↻ Try again</button>');return}
+    openSheet('<div class="grab"></div><h2>Instead of '+esc(st.name)+'</h2><div class="sub">Tap one to swap it into Day '+(di+1)+(st.time?' at '+esc(st.time):'')+'.</div>'+
+      window._swap.opts.map(function(o,k){return '<button class="sug" style="width:100%;text-align:left" onclick="planSwapPick('+k+')"><span class="t"><b>'+esc(o.name)+'</b><small>'+esc([o.why,o.rating?'Google ★'+o.rating:'',o.distM!=null?(o.distM<1000?o.distM+' m away':(o.distM/1000).toFixed(1)+' km away'):''].filter(Boolean).join(' · '))+'</small></span></button>'}).join('')+
+      '<button class="btn soft" onclick="planSwap('+di+','+si+')">↻ Other ideas</button>');
+  }catch(e){openSheet('<div class="grab"></div><div class="sub">Sorry, '+esc(e.message)+'</div>')}
+}
+function planSwapPick(k){
+  var w=window._swap,o=w.opts[k],old=plan.days[w.di].stops[w.si];
+  plan.days[w.di].stops[w.si]={time:old.time,type:old.type,name:o.name,why:o.why||'',address:o.address,lat:o.lat,lng:o.lng,placeId:o.placeId};
+  closeSheet();var y=$('aiRes').scrollTop,wy=window.scrollY;drawPlan();$('aiRes').scrollTop=y;window.scrollTo(0,wy);toast('Swapped in '+o.name);
+}
+// 📄 Save as PDF: a clean printable page of the plan → the phone/computer "Save as PDF"
+function planPdf(){
+  var w=window.open('','_blank');if(!w){toast('Allow pop-ups to save the PDF');return}
+  var W=plan.weather,PS=plan.sources||{};
+  var h='<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+esc(plan.title||plan.city)+'</title><style>body{font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#111;max-width:760px;margin:24px auto;padding:0 18px;line-height:1.45}h1{font-size:26px;margin:0}h2{font-size:18px;margin:22px 0 6px;padding-top:10px;border-top:2px solid #eee}.sub{color:#666;font-size:14px}.box{background:#f4f6fa;border-radius:10px;padding:8px 12px;margin:6px 0;font-size:14px}.st{display:flex;gap:12px;padding:7px 0;border-bottom:1px solid #f0f0f0;page-break-inside:avoid}.tm{width:52px;flex:none;font-weight:700;color:#1F5FD6}.st b{display:block}.st small{color:#555}.ad{color:#888;font-size:12px}@media print{.noprint{display:none}h2{page-break-after:avoid}}</style></head><body>';
+  h+='<button class="noprint" onclick="print()" style="float:right;padding:8px 14px;border-radius:8px;border:0;background:#1F5FD6;color:#fff;font-weight:700">Save as PDF</button>';
+  h+='<h1>'+esc(plan.title||plan.city)+'</h1><div class="sub">'+esc(plan.city||'')+' · '+esc(fmtDay(plan.startDate))+' – '+esc(fmtDay(plan.endDate))+'</div>';
+  if(plan.summary)h+='<p>'+esc(plan.summary)+'</p>';
+  if(W&&W.summary)h+='<div class="box">🌤 <b>'+(W.kind==='forecast'?'Forecast':'Typical weather')+':</b> '+esc(W.summary)+'</div>';
+  if((PS.mustTry||[]).length)h+='<div class="box">🍽 <b>Local food to try:</b> '+esc(PS.mustTry.join(', '))+'</div>';
+  if(PS.stay)h+='<div class="box">🏠 <b>Staying at:</b> '+esc(PS.stay)+'</div>';
+  (plan.holidays||[]).filter(function(x){return x&&x.name&&!/^no\b/i.test(x.name)}).forEach(function(x){h+='<div class="box">🗓 <b>'+esc(x.date?fmtDay(x.date):'')+' — '+esc(x.name)+'</b> '+esc(x.note||'')+'</div>'});
+  (plan.days||[]).forEach(function(d,di){
+    var wd=W&&W.days&&W.days[d.date];
+    h+='<h2>Day '+(di+1)+' · '+esc(fmtDay(d.date))+(d.title?' — '+esc(d.title):'')+'</h2>'+(wd?'<div class="sub">'+wd.icon+' '+wd.min+'–'+wd.max+'°C'+(wd.rain!=null?' · '+wd.rain+'% rain':'')+'</div>':'');
+    (d.stops||[]).forEach(function(st){h+='<div class="st"><div class="tm">'+esc(st.time||'')+'</div><div><b>'+esc(st.name)+'</b><small>'+esc([st.badge,st.why].filter(Boolean).join(' · '))+'</small>'+(st.address?'<div class="ad">'+esc(st.address)+'</div>':'')+'</div></div>'});
+    var nights=(window._clubByDay||{})[d.date]||[];
+    if(nights.length)h+='<div class="box">🎧 <b>Tonight:</b> '+nights.slice(0,3).map(function(c){return esc(c.title)+(c.venue?' ('+esc(c.venue)+')':'')}).join(' · ')+'</div>';
+  });
+  h+='<p class="sub" style="margin-top:24px">Made with Wander · wander1.onrender.com</p><script>setTimeout(function(){print()},400)<\/script></body></html>';
+  w.document.open();w.document.write(h);w.document.close();
 }
 function clubLine(c){
   return '<a class="clubLine" href="'+esc(c.url||'#')+'" target="_blank"><b>'+esc(c.title)+'</b><span>'+esc([c.venue,(c.artists||[]).slice(0,3).join(', ')].filter(Boolean).join(' · '))+'</span></a>';

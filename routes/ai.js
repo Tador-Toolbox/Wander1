@@ -640,6 +640,31 @@ router.post('/special', auth, async (req, res) => {
   } catch (e) { console.error('[ai/special]', e.message); res.status(500).json({ error: 'Could not load this right now' }); }
 });
 
+/* POST /api/ai/swap-stop { city, date, stop:{name,type,time,lat,lng,why}, exclude:[names] } → up to 3 verified alternatives near the stop */
+router.post('/swap-stop', auth, async (req, res) => {
+  try {
+    const city = String(req.body.city || '').slice(0, 80), st = req.body.stop || {}, date = String(req.body.date || '').slice(0, 10);
+    const exclude = (Array.isArray(req.body.exclude) ? req.body.exclude : []).map(x => String(x).slice(0, 80)).slice(0, 80);
+    if (!city || !st.name) return res.status(400).json({ error: 'Stop needed' });
+    const TYPES = { sights: 'a sight / museum / viewpoint / landmark', food: 'a restaurant', coffee: 'a specialty coffee café', night: 'a bar or nightclub for a night out', shop: 'a shopping place (market, street, mall or shop)' };
+    const kind = TYPES[st.type] || 'a place of the same kind as "' + st.name + '"';
+    const prompt = `A traveler in ${city} wants a different option instead of "${st.name}" (${st.why || ''}), at ${st.time || 'the same time'}${date ? ' on ' + date : ''}.
+Suggest 6 alternatives: each must be ${kind}, a real place on Google Maps, close to "${st.name}" (walking distance if possible), open at that time, and well rated.
+Do NOT suggest: ${[st.name, ...exclude].join(', ')}. Never write "Michelin".
+Reply ONLY JSON: {"options":[{"name":"exact place name","why":"max 10 words"}]}`;
+    const j = extractJSON(await callAI(prompt, 1200)) || {};
+    const vp = require('../services/verifyPlace'), km = require('../services/restaurantSources').km;
+    const closed = await vp.closedList(city).catch(() => []);
+    const tried = (j.options || []).filter(o => o && o.name).slice(0, 6);
+    const out = (await Promise.all(tried.map(o => vp.verifyPlace({ name: o.name, city, why: o.why, date, closed, night: st.type === 'night' }).then(v => v.ok ? { ...v.place, why: o.why } : null).catch(() => null))))
+      .filter(Boolean).filter((p, i, a) => a.findIndex(q => q.placeId === p.placeId) === i && !exclude.concat(st.name).some(n => String(n).toLowerCase() === String(p.name).toLowerCase()));
+    if (st.lat != null) out.forEach(p => { p.distM = Math.round(km({ lat: +st.lat, lng: +st.lng }, p) * 1000); });
+    const near = out.filter(p => p.distM == null || p.distM < 5000).sort((a, b) => (a.distM || 0) - (b.distM || 0)).slice(0, 3);
+    console.log(`[ai/swap-stop] ${st.name} (${st.type || '?'}): AI ${tried.length}, verified ${out.length}, shown ${near.length}`);
+    res.json({ options: near });
+  } catch (e) { console.error('[ai/swap-stop]', e.message); res.status(500).json({ error: 'Could not find another place right now' }); }
+});
+
 /* POST /api/ai/find-near { q, lat, lng } → best-rated places for a search near you (used by "Find near me") */
 router.post('/find-near', auth, async (req, res) => {
   try {
