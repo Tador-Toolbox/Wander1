@@ -126,4 +126,4 @@ async function kidsSearch(lat, lng, radiusM, key) {
   return out;
 }
 
-module.exports = { bcbmAround, googleFavourites, googleSearch, kidsSearch, theforkAround, km };
+module.exports = { bcbmAround, googleFavourites, googleSearch, kidsSearch, theforkAround, km, GuideCache };

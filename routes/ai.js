@@ -604,6 +604,55 @@ router.post('/liquor', auth, async (req, res) => {
 });
 
 /* ─────────────────────────────────────────
+   POST /api/ai/special { country, home? } → what's special in a country (food, souvenirs, cheaper than home, tips)
+   Written once by AI per country+home, cached 180 days in GuideCache key special:<country>:<home>
+───────────────────────────────────────── */
+router.post('/special', auth, async (req, res) => {
+  try {
+    const { GuideCache } = require('../services/restaurantSources');
+    const country = String(req.body.country || '').trim().slice(0, 60), home = String(req.body.home || 'Israel').trim().slice(0, 40);
+    if (!country) return res.status(400).json({ error: 'Country needed' });
+    const key = 'special:' + country.toLowerCase() + ':' + home.toLowerCase();
+    const hit = await GuideCache.findOne({ key }).lean();
+    if (hit && hit.items && hit.items.length && !req.body.refresh && Date.now() - new Date(hit.at) < 180 * 864e5) return res.json({ ...hit.items[0], cached: true });
+    const prompt = `You are a local travel expert. For a traveller from ${home} visiting ${country}, write what is special about ${country}.
+Return ONLY JSON:
+{"country":"${country}","currency":"EUR","mustTry":[{"name":"","what":"one short line","where":"city/region where it is best, or empty","search":"short Google Maps search to find it near you, e.g. 'pastel de nata bakery'"}],
+"buy":[{"name":"","what":"one short line why it is a good souvenir","price":"≈ typical price in local currency","search":"Google Maps search, e.g. 'port wine shop'"}],
+"cheaper":[{"name":"product","here":"≈ price in ${country}","home":"≈ price in ${home} in its currency","note":"short tip, e.g. which brand/shop"}],
+"tips":["short practical tip about food, shopping, tax refund, bargaining or scams"]}
+Rules: mustTry 6-8 dishes/drinks the country is famous for; buy 5-7 local products worth bringing home (not generic tourist junk); cheaper 4-6 items that are clearly cheaper than in ${home} (brands, wine, cosmetics, clothes, electronics…), only if really cheaper; tips 3-4. Prices are rough ranges with "≈". English only.`;
+    const txt = await callAI(prompt, 2500);
+    const j = extractJSON(txt);
+    if (!j || !Array.isArray(j.mustTry) || !j.mustTry.length) { console.log('[ai/special] bad AI reply for', country); return res.status(502).json({ error: 'AI did not answer — try again' }); }
+    j.home = home; j.at = new Date();
+    await GuideCache.updateOne({ key }, { key, items: [j], at: new Date() }, { upsert: true });
+    console.log(`[ai/special] ${country} (home ${home}): ${j.mustTry.length} try, ${(j.buy || []).length} buy, ${(j.cheaper || []).length} cheaper`);
+    res.json(j);
+  } catch (e) { console.error('[ai/special]', e.message); res.status(500).json({ error: 'Could not load this right now' }); }
+});
+
+/* POST /api/ai/find-near { q, lat, lng } → best-rated places for a search near you (used by "Find near me") */
+router.post('/find-near', auth, async (req, res) => {
+  try {
+    const key = process.env.GOOGLE_MAPS_API_KEY, lat = +req.body.lat, lng = +req.body.lng, q = String(req.body.q || '').slice(0, 80);
+    if (!q || !isFinite(lat) || !isFinite(lng)) return res.status(400).json({ error: 'Search and location needed' });
+    const d = await fetch(`https://maps.googleapis.com/maps/api/place/textsearch/json?query=${encodeURIComponent(q)}&location=${lat},${lng}&radius=4000&language=en&key=${key}`).then(r => r.json()).catch(() => ({}));
+    const km = (a, b) => { const dx = (a.lat - b.lat) * 111, dy = (a.lng - b.lng) * 111 * Math.cos(a.lat * Math.PI / 180); return Math.sqrt(dx * dx + dy * dy); };
+    const places = (d.results || []).filter(p => p.business_status !== 'CLOSED_PERMANENTLY').map(p => ({
+      name: p.name, placeId: p.place_id, lat: p.geometry.location.lat, lng: p.geometry.location.lng, address: p.formatted_address || '',
+      rating: p.rating || null, reviews: p.user_ratings_total || 0, openNow: p.opening_hours ? !!p.opening_hours.open_now : null,
+      distM: Math.round(km({ lat, lng }, p.geometry.location) * 1000)
+    })).filter(p => p.distM < 15000);
+    // good ones first: rated 4.3+ with 50+ reviews, then by distance
+    const good = p => (p.rating >= 4.3 && p.reviews >= 50) ? 1 : 0;
+    places.sort((a, b) => good(b) - good(a) || a.distM - b.distM);
+    console.log(`[ai/find-near] "${q}": ${places.length}`);
+    res.json({ places: places.slice(0, 15) });
+  } catch (e) { console.error('[ai/find-near]', e.message); res.status(500).json({ error: 'Could not search right now' }); }
+});
+
+/* ─────────────────────────────────────────
    POST /api/ai/michelin  { city } or { lat, lng }  → MICHELIN Guide restaurants
 ───────────────────────────────────────── */
 router.post('/michelin', auth, async (req, res) => {

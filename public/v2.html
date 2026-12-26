@@ -222,6 +222,7 @@ select.field{appearance:none;-webkit-appearance:none;background:#fff url("data:i
 .plugMeta{display:flex;gap:8px;flex-wrap:wrap}.plugMeta span{background:var(--soft);border-radius:999px;padding:5px 11px;font-weight:700;font-size:14px}
 .plugGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
 .plugCard{background:var(--soft);border-radius:14px;padding:12px;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}.plugCard small{font-size:12.5px;color:var(--muted);line-height:1.35}
+.spSec{background:#fff;border-radius:16px;padding:12px 14px;margin:10px 0;box-shadow:0 1px 3px rgba(0,0,0,.06)}.spSec h3{margin:0 0 6px;font-size:16px}.spRow{padding:9px 0;border-top:1px solid #F0F0F3;display:flex;flex-direction:column;gap:3px}.spRow:first-of-type{border-top:0}.spRow b{font-size:15px}.spRow b em{font-style:normal;font-weight:500;color:#1E7A45;font-size:13px;margin-left:4px}.spRow span{font-size:13.5px;color:#555;line-height:1.4}.spCmp em{font-style:normal;color:#1E7A45;font-weight:600}.spCmp i{color:#888;font-style:normal}.spFind{align-self:flex-start;margin-top:3px;border:0;background:#FFF1E6;color:#8A3F06;border-radius:999px;padding:5px 11px;font-size:13px;font-weight:600}
 </style></head><body>
 
 <!-- LOGIN -->
@@ -260,6 +261,7 @@ select.field{appearance:none;-webkit-appearance:none;background:#fff url("data:i
       <button class="aiBtn" onclick="coffeeForm()"><span class="aiIco" style="background:#F4ECE4;color:#6B3E1E"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5Z"/><path d="M17 11h1.5a2.5 2.5 0 0 1 0 5H17"/><path d="M8 3c0 1.5 1 1.5 1 3M12 3c0 1.5 1 1.5 1 3"/></svg></span><span><b>Coffee</b><small>The best specialty cafés</small></span><svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg></button>
       <button class="aiBtn" onclick="shopForm()"><span class="aiIco" style="background:#FFF6E0;color:#9A6400"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 8h14l-1 12H6Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg></span><span><b>Shopping</b><small>Malls, markets and shopping streets</small></span><svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg></button>
       <button class="aiBtn" onclick="findLiquor()"><span class="aiIco" style="background:#F3ECFB;color:#6B2FA3"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4v4l2 3v12a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V9l2-3Z"/><path d="M8 13h8"/></svg></span><span><b>Liquor store</b><small>Wine and drink shops near you, open now first</small></span><svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg></button>
+      <button class="aiBtn" onclick="specialForm()"><span class="aiIco" style="background:#FFF1E6;color:#B4540A"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15 15 0 0 1 0 20a15 15 0 0 1 0-20"/></svg></span><span><b>What's special here</b><small>Food to try, what to buy, what's cheaper than home</small></span><svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg></button>
       <button class="aiBtn" onclick="aiEvents()"><span class="aiIco" style="background:#FDECEF;color:#B4234A"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg></span><span><b>Tonight&#39;s events</b><small>Parties and clubs near you</small></span><svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg></button>
       <button class="aiBtn" onclick="tripEventsPick()"><span class="aiIco" style="background:#F3F1FB;color:#5B3FC4"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span><span><b>Events on my trip</b><small>Parties during your trip dates</small></span><svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg></button>
       <button class="aiBtn" onclick="aiTripPick()"><span class="aiIco" style="background:var(--blue-soft);color:var(--blue)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M2 16l20-8-6 14-3-6-6-2Z"/></svg></span><span><b>More for my trip</b><small>New places to add to a trip</small></span><svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg></button>
@@ -1721,6 +1723,58 @@ function resCard(i){
   $('resCard').innerHTML='<button class="t" onclick="aiShow('+i+')"><b>'+(i+1)+'. '+esc(p.name)+'</b><small>'+esc(p.why||p.address||'')+'</small></button>'+aiAddBtn(i).replace('id="aiAdd'+i+'"','id="aiAddC'+i+'"');
 }
 /* ---------- Liquor / wine shops near me ---------- */
+/* ── What's special here: food to try, things to buy, cheaper than home, tips (one AI guide per country, cached) ── */
+var spData=null;
+function specialForm(){
+  openSheet('<div class="grab"></div><h2>What\'s special here</h2><div class="sub">Food to try, local things worth buying, and what\'s cheaper than at home.</div>'+
+    '<button class="btn blue" onclick="closeSheet();findSpecial(\'\')">📍 Where I am</button>'+
+    '<div class="sub" style="text-align:center">or</div>'+
+    '<label class="lbl">Country<input class="field" id="spCountry" placeholder="e.g. Portugal, Japan, Spain"></label>'+
+    '<button class="btn soft" onclick="var c=$(\'spCountry\').value.trim();if(!c){toast(\'Type a country\');return}closeSheet();findSpecial(c)">Show</button>');
+  try{new google.maps.places.Autocomplete($('spCountry'),{types:['country'],fields:['name']})}catch(e){}
+}
+async function findSpecial(country){
+  go('vAI');aiMode='special';aiTripId=null;aiLoading('Finding what\'s special'+(country?' in '+country:' here')+'…');
+  try{
+    if(!country){
+      var pos=await getPos();if(!pos)throw new Error('location is blocked — type a country instead');
+      var cn=await cityName(pos);country=(cn.split(',').pop()||'').trim();
+      if(!country)throw new Error('could not tell which country you are in — type it instead');
+    }
+    var home='Israel';   // home country for price comparison (plugHome follows the current location, so not used)
+    spData=await api('/ai/special',{method:'POST',body:{country:country,home:home}});
+    drawSpecial();
+  }catch(e){aiErr(e)}
+}
+function drawSpecial(){
+  var d=spData||{},h='<button class="back" onclick="aiBack()">‹ Back</button><h2>🌍 What\'s special in '+esc(d.country||'')+'</h2>';
+  var find=function(q){return q?'<button class="spFind" onclick="specialFind(\''+esc(String(q).replace(/'/g,''))+'\')">📍 Find near me</button>':''};
+  var sec=function(t,rows){return rows?'<div class="spSec"><h3>'+t+'</h3>'+rows+'</div>':''};
+  h+=sec('🍽 Must try',(d.mustTry||[]).map(function(x){return '<div class="spRow"><b>'+esc(x.name)+'</b><span>'+esc(x.what||'')+(x.where?' · <i>Best in '+esc(x.where)+'</i>':'')+'</span>'+find(x.search||x.name)+'</div>'}).join(''));
+  h+=sec('🎁 Worth buying',(d.buy||[]).map(function(x){return '<div class="spRow"><b>'+esc(x.name)+(x.price?' <em>'+esc(x.price)+'</em>':'')+'</b><span>'+esc(x.what||'')+'</span>'+find(x.search)+'</div>'}).join(''));
+  h+=sec('💸 Cheaper than in '+esc(d.home||'home'),(d.cheaper||[]).map(function(x){return '<div class="spRow"><b>'+esc(x.name)+'</b><span class="spCmp"><em>Here '+esc(x.here||'?')+'</em> vs <i>'+esc(d.home||'Home')+' '+esc(x.home||'?')+'</i></span>'+(x.note?'<span>'+esc(x.note)+'</span>':'')+'</div>'}).join(''));
+  h+=sec('⚠️ Good to know',(d.tips||[]).map(function(t){return '<div class="spRow"><span>'+esc(t)+'</span></div>'}).join(''));
+  h+='<div class="sub" style="margin-top:10px">Prices are rough estimates (≈) by AI and can change.</div>';
+  $('aiRes').innerHTML=h;
+}
+async function specialFind(q){
+  aiLoading('Looking for '+q+' near you…');
+  try{
+    var pos=await getPos();if(!pos)throw new Error('location is blocked — turn on location to search near you');
+    var r=await api('/ai/find-near',{method:'POST',body:{q:q,lat:pos.lat,lng:pos.lng}});
+    if(!r.places.length){$('aiRes').innerHTML='<button class="back" onclick="drawSpecial()">‹ Back</button><div class="loading">Nothing found near you for “'+esc(q)+'”.</div>';return}
+    var items=r.places.map(function(x){
+      return {name:x.name,why:[x.rating?'Google ★'+x.rating+(x.reviews?' ('+x.reviews+')':''):'',x.openNow===true?'🟢 Open now':x.openNow===false?'🔴 Closed now':'',x.distM<1000?x.distM+' m':(x.distM/1000).toFixed(1)+' km'].filter(Boolean).join(' · '),address:x.address,lat:x.lat,lng:x.lng,placeId:x.placeId,pin:'#B4540A'};
+    });
+    aiShowResults(q.replace(/^\w/,function(m){return m.toUpperCase()})+' near you · '+items.length,items);
+    var more=$('aiMoreBtn');if(more)more.remove();
+    var b=document.querySelector('#aiRes .back');if(b&&spData)b.setAttribute('onclick','drawSpecial()');
+  }catch(e){aiErr(e)}
+}
+function specialLine(cc){
+  if(!cc)return '';var n=tipCountryName(cc);if(!n||n===cc)return '';
+  return '<div class="holLine" style="background:#FFF1E6;color:#8A3F06;cursor:pointer" onclick="go(\'vAI\');findSpecial(\''+esc(n)+'\')">🌍 <b>What\'s special in '+esc(n)+'</b><span>Food to try, what to buy, cheaper than home ›</span></div>';
+}
 async function findLiquor(){
   go('vAI');aiMode='liquor';aiTripId=null;aiLoading('Finding liquor stores near you…');
   try{
@@ -2039,7 +2093,7 @@ function drawPlan(){
   if(W&&W.summary)h+='<div class="holLine" style="background:#EAF3FD;color:#1B4F8A">'+(W.kind==='forecast'?'🌤 <b>Forecast: ':'🌤 <b>Typical weather: ')+esc(W.summary)+'</b><span>'+(W.kind==='forecast'?'From the weather forecast for your dates.':'Estimate based on the same dates in past years.')+'</span></div>';
   var planCC=tipCountry(plan.city,plan.title,((plan.days||[])[0]&&(plan.days[0].stops||[])[0]||{}).address);
   if(!W&&!plan._wxTried)planWeatherFetch(plan);
-  h+=tipCard(planCC)+plugLine(planCC);
+  h+=tipCard(planCC)+plugLine(planCC)+specialLine(planCC);
   // holidays: one compact line each, or a single all-clear line
   h+=hol.length?hol.map(function(x){return '<div class="holLine">🗓 <b>'+esc(x.date?fmtDay(x.date):'')+' — '+esc(x.name)+'</b>'+(x.note?'<span>'+esc(x.note)+'</span>':'')+'</div>'}).join('')
     :'<div class="holLine ok">✓ No public holidays on your dates</div>';
