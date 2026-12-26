@@ -41,6 +41,11 @@ const app = express();
 app.use(cors());
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
+// V2 is the app: the old addresses go to V2 (old V1 kept at /V1 as a backup)
+const toV2 = (req, res) => { const q = req.originalUrl.indexOf('?'); res.redirect(302, '/V2' + (req.path === '/' || req.path === '/index.html' ? '' : req.path) + (q >= 0 ? req.originalUrl.slice(q) : '')); };
+app.get(['/', '/index.html', '/reset-password'], toV2);
+app.get('/trip/:token', (req, res) => res.redirect(302, '/V2/trip/' + encodeURIComponent(req.params.token)));
+app.get(['/V1', '/v1'], (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 app.use(express.static(path.join(__dirname, 'public')));
 
 // MongoDB
@@ -314,7 +319,8 @@ app.get(['/V2','/v2','/V2/*','/v2/*'], (req, res) => res.sendFile(path.join(__di
 
 // SPA fallback - serves index.html for all non-API routes
 app.get('*', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+  if (req.path.startsWith('/api/')) return res.status(404).json({ error: 'Not found' });
+  res.redirect(302, '/V2');
 });
 
 // ── Global error handler ──
